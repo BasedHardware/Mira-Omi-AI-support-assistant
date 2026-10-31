@@ -71,30 +71,51 @@ function ownershipProse(raw) {
  }
  return out;
 }
+// A section introduced as an example is not a statement about the sender.
+// Markdown quotes/code are removed first; a blank or a new ordinary heading
+// ends the example section. Device names and symptom verbs play no part here.
+function currentDeviceProse(raw) {
+ let example=false;
+ return ownershipProse(raw).split('\n').map(line=>{
+  const heading=line.trim().replace(/^#{1,6}\s+/u,'');
+  if(!heading){example=false;return '';}
+  if(/^(?:[^:]{0,50}\b(?:example|hypothetical|sample|quotation|exemple|beispiel|ejemplo)\b[^:]{0,30}):/iu.test(heading)){example=true;return '';}
+  if(example && /:\s*$/u.test(heading))example=false;
+  return example?'':line;
+ }).join('\n');
+}
+// These statements retire a former device even when its name is not repeated.
+// They concern ownership/target changes, never an operational "not connecting".
+const DEVICE_CHANGE=/(?:\bI(?: am|['’]m)? (?:now )?(?:using|use|have) (?:a |an |the )?(?:different|another|new) (?:device|recorder|pendant|necklace)\b|\b(?:my (?:current )?(?:device|recorder|pendant|necklace) is different|(?:that|this|it) (?:is not|isn['’]t) my (?:device|recorder|pendant|necklace))\b|\b(?:ce n['’]est pas mon appareil|j['’]utilise (?:maintenant )?un autre appareil|das ist nicht mein gerät|ich benutze (?:jetzt )?ein anderes gerät|ese no es mi dispositivo|uso otro dispositivo)\b)/iu;
+function unavailableOwnership(tail) {
+ return /\b(?:has not (?:arrived|been delivered)|hasn['’]t (?:arrived|been delivered)|(?:not|never) (?:arrived|delivered|mine)|(?:not|isn['’]t) my (?:device|recorder)|no longer (?:mine|my device)|(?:was|has been) (?:sold|returned)|not yet (?:arrived|delivered)|(?:when|if) it arrives|(?:will|would|might|may|could|should) (?:arrive|be delivered|be mine|belong to me))\b/iu.test(tail);
+}
 function ownedDevice(question,history=[],products=[]) {
  const messages=[...history.filter(row=>row?.customerOwned===true && row.source!=='previous_post').map(row=>row.content),question];
  const names=[...new Set([...products,'Omi necklace','Omi DevKit 2','Omi DevKit','Limitless Pendant'])];
  const escaped=p=>p.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
  let known='';
  for(const raw of messages) {
-  const text=ownershipProse(raw);
+  const text=currentDeviceProse(raw);
+  if(DEVICE_CHANGE.test(text)){known='';continue;}
   const mentioned=[...new Set(names.filter(p=>new RegExp('(?<![\\p{L}\\p{N}])'+escaped(p)+'(?![\\p{L}\\p{N}])','iu').test(text)).map(name))];
   const specific=mentioned.filter(p=>!mentioned.some(other=>other!==p && other.startsWith(p+' ')));
   if(specific.length>1){known='multiple';continue;}
   if(!specific.length)continue;
-  // Only complete current-device assertions establish identity. A prefix plus
-  // an arbitrary suffix cannot select the target of this request. In particular
-  // future/delivery statements and another unnamed focus stay unestablished.
-  known='';
+  // Identify the subject of a current possession/use statement independently
+  // of its diagnostic predicate. An unfamiliar symptom cannot erase a known
+  // device; ownership negation, future delivery and target changes still can.
   const target=specific[0],aliases=names.filter(p=>name(p)===target);
+  let asserted=false,unavailable=false;
   for(const sentence of text.split(/\n+|(?<=[.!?])\s+/u).map(v=>v.trim()).filter(Boolean)) {
    for(const alias of aliases) {
-    const p=escaped(alias),end='[.!?]?$',article='(?:an?\\s+|the\\s+)?';
-    const direct=new RegExp('^(?:Device:\\s*'+p+'|I\\s+(?:(?:now|currently)\\s+)?(?:use|have|own)\\s+'+article+p+"|I(?: am|['’]m)\\s+(?:(?:now|currently)\\s+)?using\\s+"+article+p+'|(?:my|mon|ma|mein|meine|mi)\\s+'+p+')'+end,'iu');
-    const symptom=new RegExp('^My\\s+'+p+"\\s+(?:disconnects?|stops? (?:linking|connecting)|is (?:not )?(?:connecting|working|paired)|keeps? disconnecting|won['’]t (?:connect|pair|charge)|doesn['’]t (?:connect|pair|charge))(?:(?: when| as soon as| after| whenever| while) [^,;.!?]{1,120})?"+end,'iu');
-    if(direct.test(sentence)||symptom.test(sentence))known=target;
+    const p=escaped(alias),article='(?:an?\\s+|the\\s+)?';
+    const subject=new RegExp('^(?:Device:\\s*|I\\s+(?:(?:now|currently)\\s+)?(?:use|have|own)\\s+'+article+"|I(?: am|['’]m)\\s+(?:(?:now|currently)\\s+)?using\\s+"+article+"|(?:my|mon|ma|mein|meine|mi)\\s+|J[’'](?:ai|utilise)\\s+(?:un\\s+|une\\s+)?|Ich\\s+(?:habe|benutze|nutze)\\s+(?:ein(?:en)?\\s+)?|(?:Tengo|Uso|Utilizo)\\s+(?:un\\s+|una\\s+)?)"+p+'(?![\\p{L}\\p{N}])(?<tail>.*)$','iu');
+    const match=subject.exec(sentence);
+    if(match){if(unavailableOwnership(match.groups.tail.trim()))unavailable=true;else asserted=true;}
    }
   }
+  if(unavailable)known='';else if(asserted)known=target;else if(known!==target)known='';
  }
  return known;
 }

@@ -108,3 +108,35 @@ test('product punctuation cannot collapse distinct restricted identities',()=>{
  const result=applicabilityDecision({question:'I use a Badge-Mini.',sourceCatalog,sourceIds:['S1','S2']});
  assert.equal(result.blocked,true);
 });
+
+test('current-device projection keeps diagnostic subjects independent of symptom vocabulary',()=>{
+ const products=['FieldBadge Mini'];
+ for(const question of ['My FieldBadge Mini loses its connection when the screen locks.',
+  'I have a FieldBadge Mini that disconnects whenever the screen locks.',
+  'My FieldBadge Mini flashes red after a restart.',
+  'My FieldBadge Mini will not connect after a restart.',
+  'Mon FieldBadge Mini perd sa connexion quand je verrouille mon téléphone.',
+  'Mein FieldBadge Mini verliert die Verbindung nach dem Neustart.',
+  'Mi FieldBadge Mini pierde la conexión después de reiniciar.',
+  "J’utilise un FieldBadge Mini qui ne se connecte plus.",
+  'Ich benutze einen FieldBadge Mini, der sich ständig trennt.',
+  'Tengo un FieldBadge Mini que pierde la conexión.'])
+  assert.equal(ownedDevice(question,[],products),'fieldbadge mini',question);
+ assert.equal(ownedDevice('My FieldBadge Mini still drops the connection.',[{customerOwned:true,content:'I use a FieldBadge Mini.'}],products),'fieldbadge mini');
+});
+
+test('latest owner corrections retire stale identity; nonassertive sections cannot supply identity',async()=>{
+ const products=['FieldBadge Mini'],history=[{customerOwned:true,content:'I use a FieldBadge Mini.'}];
+ for(const question of ['I am using a different recorder now.',"I'm using another device now.",'That is not my device.',"That isn't my device.",
+  'I have a FieldBadge Mini, but my current recorder is different.'])
+  assert.equal(ownedDevice(question,history,products),'',question);
+ for(const question of ['Hypothetical example:\nMy FieldBadge Mini disconnects.',
+  'Copied example:\nMy FieldBadge Mini flashes red.',
+  'Example: My FieldBadge Mini disconnects.'])
+  assert.equal(ownedDevice(question,[],products),'',question);
+ const {text,catalog}=evidence();
+ for(const [question,grounded] of [['I am using a different recorder now.',false],['My FieldBadge Mini still drops the connection.',true]]) {
+  const result=await reviewAnswer({question,threadHistory:history,draft:'Disable background restrictions.',lane:'tech',sources:text,sourceCatalog:catalog,understanding:{replyLanguage:'en'},post:async()=>({data:{choices:[{message:{content:JSON.stringify({final_answer:'Disable background restrictions.',sources_used:['S1'],grounded:true,relevant:true,confidence:1})}}]}})});
+  assert.equal(result.grounded,grounded,question);
+ }
+});
