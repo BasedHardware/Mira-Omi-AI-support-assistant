@@ -108,18 +108,22 @@ function ownedDevice(question,history=[],products=[]) {
   // of its diagnostic predicate. An unfamiliar symptom cannot erase a known
   // device; ownership negation, future delivery and target changes still can.
   const target=specific[0],aliases=names.filter(p=>name(p)===target);
-  let asserted=false,unavailable=false;
-  for(const sentence of text.split(/\n+|(?<=[.!?])\s+/u).map(v=>v.trim()).filter(Boolean)) {
+  let event=false;
+  const units=text.split(/\n+|(?<=[.!?])\s+|(?:[,;]\s*|\s+(?:but|mais|aber|pero)\s+)(?=(?:I\b|Je\b|Ich\b|Yo\b))/iu).map(v=>v.trim()).filter(Boolean);
+  for(const sentence of units) {
    for(const alias of aliases) {
     const p=escaped(alias),article='(?:an?\\s+|the\\s+)?';
+    if(new RegExp('^'+p+'[.!]?$','iu').test(sentence)&&units.length===1){known=target;event=true;continue;}
+    const denied=new RegExp("^(?:I\\s+(?:(?:do\\s+not|don['’]t|no\\s+longer|never)\\s+(?:use|have|own)|(?:stopped|quit)\\s+using)\\s+"+article+"|Je\\s+n['’](?:ai|utilise)\\s+(?:pas|plus)\\s+(?:de\\s+|un\\s+|une\\s+)?|Ich\\s+(?:habe|benutze|nutze)\\s+(?:kein(?:en)?|nicht(?:\\s+mehr)?)\\s+|(?:Yo\\s+)?(?:no|ya\\s+no)\\s+(?:tengo|uso|utilizo)\\s+(?:un\\s+|una\\s+)?)"+p+'(?![\\p{L}\\p{N}])','iu');
+    if(denied.test(sentence)){known='';event=true;continue;}
     const subject=new RegExp('^(?:Device:\\s*|I\\s+(?:(?:now|currently)\\s+)?(?:use|have|own)\\s+'+article+"|I(?: am|['’]m)\\s+(?:(?:now|currently)\\s+)?using\\s+"+article+"|(?:my|mon|ma|mein|meine|mi)\\s+|J[’'](?:ai|utilise)\\s+(?:un\\s+|une\\s+)?|Ich\\s+(?:habe|benutze|nutze)\\s+(?:ein(?:en)?\\s+)?|(?:Tengo|Uso|Utilizo)\\s+(?:un\\s+|una\\s+)?)"+p+'(?![\\p{L}\\p{N}])(?<tail>.*)$','iu');
     const match=subject.exec(sentence);
-    if(match){if(unavailableOwnership(match.groups.tail.trim()))unavailable=true;else asserted=true;}
+    if(match){known=unavailableOwnership(match.groups.tail.trim())?'':target;event=true;}
    }
   }
-  // A new product-bearing message must itself assert present ownership. In
-  // particular a denial cannot inherit the same name from an earlier message.
-  if(unavailable||!asserted)known='';else known=target;
+  // Neutral references can retain an already stated target. Chronological
+  // denial/unavailable events above always win over an earlier positive one.
+  if(!event && known!==target)known='';
  }
  return known;
 }

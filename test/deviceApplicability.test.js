@@ -123,6 +123,8 @@ test('current-device projection keeps diagnostic subjects independent of symptom
   'Tengo un FieldBadge Mini que pierde la conexión.'])
   assert.equal(ownedDevice(question,[],products),'fieldbadge mini',question);
  assert.equal(ownedDevice('My FieldBadge Mini still drops the connection.',[{customerOwned:true,content:'I use a FieldBadge Mini.'}],products),'fieldbadge mini');
+ assert.equal(ownedDevice('I use a FieldBadge Mini. FieldBadge Mini still disconnects.',[],products),'fieldbadge mini');
+ assert.equal(ownedDevice('FieldBadge Mini',[],products),'fieldbadge mini');
 });
 
 test('latest owner corrections retire stale identity; nonassertive sections cannot supply identity',async()=>{
@@ -130,6 +132,8 @@ test('latest owner corrections retire stale identity; nonassertive sections cann
  for(const question of ['I am using a different recorder now.',"I'm using another device now.",'That is not my device.',"That isn't my device.",
   'I have a FieldBadge Mini, but my current recorder is different.',
   'I no longer use a FieldBadge Mini.',"I don’t own a FieldBadge Mini.",
+  'I use a FieldBadge Mini. I no longer use a FieldBadge Mini.',
+  'I have a FieldBadge Mini, but I don’t own a FieldBadge Mini.',
   'Je n’utilise plus de FieldBadge Mini.','My FieldBadge Mini is on order. My current recorder disconnects.'])
   assert.equal(ownedDevice(question,history,products),'',question);
  for(const question of ['Hypothetical example:\nMy FieldBadge Mini disconnects.',
@@ -143,4 +147,12 @@ test('latest owner corrections retire stale identity; nonassertive sections cann
   const result=await reviewAnswer({question,threadHistory:history,draft:'Disable background restrictions.',lane:'tech',sources:text,sourceCatalog:catalog,understanding:{replyLanguage:'en'},post:async()=>({data:{choices:[{message:{content:JSON.stringify({final_answer:'Disable background restrictions.',sources_used:['S1'],grounded:true,relevant:true,confidence:1})}}]}})});
   assert.equal(result.grounded,grounded,question);
  }
+});
+
+test('a same-owner bare device answer resolves the application clarification',async()=>{
+ const {text,catalog}=evidence();
+ const reviewed=question=>reviewAnswer({question,draft:'Disable background restrictions.',lane:'tech',sources:text,sourceCatalog:catalog,understanding:{replyLanguage:'en'},post:async()=>({data:{choices:[{message:{content:JSON.stringify({final_answer:'Disable background restrictions.',sources_used:['S1'],grounded:true,relevant:true,confidence:1})}}]}})});
+ assert.equal((await reviewed('My recorder disconnects.')).safeClarification,true);
+ const answer=await reviewed('FieldBadge Mini');
+ assert.equal(answer.grounded,true);assert.equal(answer.safeClarification,undefined);
 });
