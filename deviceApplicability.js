@@ -75,20 +75,22 @@ function ownershipProse(raw) {
 // Markdown quotes/code are removed first; a blank or a new ordinary heading
 // ends the example section. Device names and symptom verbs play no part here.
 function currentDeviceProse(raw) {
- let example=false;
+ let example=false,exampleBody=false;
  return ownershipProse(raw).split('\n').map(line=>{
   const heading=line.trim().replace(/^#{1,6}\s+/u,'');
-  if(!heading){example=false;return '';}
-  if(/^(?:[^:]{0,50}\b(?:example|hypothetical|sample|quotation|exemple|beispiel|ejemplo)\b[^:]{0,30}):/iu.test(heading)){example=true;return '';}
-  if(example && /:\s*$/u.test(heading))example=false;
-  return example?'':line;
+  if(!heading){if(exampleBody){example=false;exampleBody=false;}return '';}
+  const exampleLabel=/\b(?:example|hypothetical|sample|quotation|exemple|beispiel|ejemplo)\b/iu;
+  if(exampleLabel.test(heading) && (/^\s*#{1,6}\s+/u.test(line)||/^[^:]{1,80}:/u.test(heading))){example=true;exampleBody=false;return '';}
+  if(example && (/^\s*#{1,6}\s+/u.test(line)||/:\s*$/u.test(heading))){example=false;exampleBody=false;}
+  if(example){exampleBody=true;return '';}
+  return line;
  }).join('\n');
 }
 // These statements retire a former device even when its name is not repeated.
 // They concern ownership/target changes, never an operational "not connecting".
 const DEVICE_CHANGE=/(?:\bI(?: am|['’]m)? (?:now )?(?:using|use|have) (?:a |an |the )?(?:different|another|new) (?:device|recorder|pendant|necklace)\b|\b(?:my (?:current )?(?:device|recorder|pendant|necklace) is different|(?:that|this|it) (?:is not|isn['’]t) my (?:device|recorder|pendant|necklace))\b|\b(?:ce n['’]est pas mon appareil|j['’]utilise (?:maintenant )?un autre appareil|das ist nicht mein gerät|ich benutze (?:jetzt )?ein anderes gerät|ese no es mi dispositivo|uso otro dispositivo)\b)/iu;
 function unavailableOwnership(tail) {
- return /\b(?:has not (?:arrived|been delivered)|hasn['’]t (?:arrived|been delivered)|(?:not|never) (?:arrived|delivered|mine)|(?:not|isn['’]t) my (?:device|recorder)|no longer (?:mine|my device)|(?:was|has been) (?:sold|returned)|not yet (?:arrived|delivered)|(?:when|if) it arrives|(?:will|would|might|may|could|should) (?:arrive|be delivered|be mine|belong to me))\b/iu.test(tail);
+ return /\b(?:has not (?:arrived|been delivered)|hasn['’]t (?:arrived|been delivered)|(?:not|never) (?:arrived|delivered|mine)|(?:not|isn['’]t) my (?:device|recorder)|no longer (?:mine|my device)|(?:was|has been) (?:sold|returned)|(?:is |still )?on order|not yet (?:arrived|delivered)|(?:when|if) it arrives|(?:will|would|might|may|could|should) (?:arrive|be delivered|be mine|belong to me))\b/iu.test(tail);
 }
 function ownedDevice(question,history=[],products=[]) {
  const messages=[...history.filter(row=>row?.customerOwned===true && row.source!=='previous_post').map(row=>row.content),question];
@@ -115,7 +117,9 @@ function ownedDevice(question,history=[],products=[]) {
     if(match){if(unavailableOwnership(match.groups.tail.trim()))unavailable=true;else asserted=true;}
    }
   }
-  if(unavailable)known='';else if(asserted)known=target;else if(known!==target)known='';
+  // A new product-bearing message must itself assert present ownership. In
+  // particular a denial cannot inherit the same name from an earlier message.
+  if(unavailable||!asserted)known='';else known=target;
  }
  return known;
 }

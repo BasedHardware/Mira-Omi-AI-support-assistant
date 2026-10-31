@@ -128,11 +128,15 @@ test('current-device projection keeps diagnostic subjects independent of symptom
 test('latest owner corrections retire stale identity; nonassertive sections cannot supply identity',async()=>{
  const products=['FieldBadge Mini'],history=[{customerOwned:true,content:'I use a FieldBadge Mini.'}];
  for(const question of ['I am using a different recorder now.',"I'm using another device now.",'That is not my device.',"That isn't my device.",
-  'I have a FieldBadge Mini, but my current recorder is different.'])
+  'I have a FieldBadge Mini, but my current recorder is different.',
+  'I no longer use a FieldBadge Mini.',"I don’t own a FieldBadge Mini.",
+  'Je n’utilise plus de FieldBadge Mini.','My FieldBadge Mini is on order. My current recorder disconnects.'])
   assert.equal(ownedDevice(question,history,products),'',question);
  for(const question of ['Hypothetical example:\nMy FieldBadge Mini disconnects.',
   'Copied example:\nMy FieldBadge Mini flashes red.',
-  'Example: My FieldBadge Mini disconnects.'])
+  'Example: My FieldBadge Mini disconnects.',
+  '## Hypothetical example\nMy FieldBadge Mini disconnects.',
+  'Hypothetical example:\n\nMy FieldBadge Mini disconnects.'])
   assert.equal(ownedDevice(question,[],products),'',question);
  const {text,catalog}=evidence();
  for(const [question,grounded] of [['I am using a different recorder now.',false],['My FieldBadge Mini still drops the connection.',true]]) {
