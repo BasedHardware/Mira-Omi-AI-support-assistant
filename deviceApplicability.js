@@ -109,16 +109,20 @@ function ownedDevice(question,history=[],products=[]) {
   // device; ownership negation, future delivery and target changes still can.
   const target=specific[0],aliases=names.filter(p=>name(p)===target);
   let event=false;
-  const units=text.split(/\n+|(?<=[.!?])\s+|(?:[,;]\s*|\s+(?:but|mais|aber|pero)\s+)(?=(?:I\b|Je\b|Ich\b|Yo\b))/iu).map(v=>v.trim()).filter(Boolean);
+  const units=text.split(/\n+|(?<=[.!?])\s+|(?:[,;]\s*|\s+(?:and|but|mais|et|aber|und|pero|y)\s+)(?=(?:I\b|Je\b|Ich\b|Yo\b))/iu).map(v=>v.trim()).filter(Boolean);
   for(const sentence of units) {
    for(const alias of aliases) {
     const p=escaped(alias),article='(?:an?\\s+|the\\s+)?';
     if(new RegExp('^'+p+'[.!]?$','iu').test(sentence)&&units.length===1){known=target;event=true;continue;}
+    const at=sentence.search(new RegExp(p,'iu'));if(at<0)continue;
+    const before=sentence.slice(0,at);
+    const negativeUse=/^I\b/iu.test(before)&&/\b(?:not|no longer|never)\b|\bdon['’]t\b/iu.test(before)&&/\b(?:use|using|have|own)\b/iu.test(before);
+    if(negativeUse){known='';event=true;continue;}
     const denied=new RegExp("^(?:I\\s+(?:(?:do\\s+not|don['’]t|no\\s+longer|never)\\s+(?:use|have|own)|(?:stopped|quit)\\s+using)\\s+"+article+"|Je\\s+n['’](?:ai|utilise)\\s+(?:pas|plus)\\s+(?:de\\s+|un\\s+|une\\s+)?|Ich\\s+(?:habe|benutze|nutze)\\s+(?:kein(?:en)?|nicht(?:\\s+mehr)?)\\s+|(?:Yo\\s+)?(?:no|ya\\s+no)\\s+(?:tengo|uso|utilizo)\\s+(?:un\\s+|una\\s+)?)"+p+'(?![\\p{L}\\p{N}])','iu');
     if(denied.test(sentence)){known='';event=true;continue;}
     const subject=new RegExp('^(?:Device:\\s*|I\\s+(?:(?:now|currently)\\s+)?(?:use|have|own)\\s+'+article+"|I(?: am|['’]m)\\s+(?:(?:now|currently)\\s+)?using\\s+"+article+"|(?:my|mon|ma|mein|meine|mi)\\s+|J[’'](?:ai|utilise)\\s+(?:un\\s+|une\\s+)?|Ich\\s+(?:habe|benutze|nutze)\\s+(?:ein(?:en)?\\s+)?|(?:Tengo|Uso|Utilizo)\\s+(?:un\\s+|una\\s+)?)"+p+'(?![\\p{L}\\p{N}])(?<tail>.*)$','iu');
     const match=subject.exec(sentence);
-    if(match){known=unavailableOwnership(match.groups.tail.trim())?'':target;event=true;}
+    if(match){const tail=match.groups.tail.trim();const postposedNegation=/^Ich\s+(?:habe|benutze|nutze)\b/iu.test(sentence)&&/^nicht(?:\s+mehr)?(?:\s|[.!?]|$)/iu.test(tail);known=postposedNegation||unavailableOwnership(tail)?'':target;event=true;}
    }
   }
   // Neutral references can retain an already stated target. Chronological

@@ -134,6 +134,9 @@ test('latest owner corrections retire stale identity; nonassertive sections cann
   'I no longer use a FieldBadge Mini.',"I don’t own a FieldBadge Mini.",
   'I use a FieldBadge Mini. I no longer use a FieldBadge Mini.',
   'I have a FieldBadge Mini, but I don’t own a FieldBadge Mini.',
+  'I am not using a FieldBadge Mini.',"I’m not using a FieldBadge Mini anymore.",
+  'I use a FieldBadge Mini and I no longer use a FieldBadge Mini.',
+  'Ich benutze FieldBadge Mini nicht mehr.',
   'Je n’utilise plus de FieldBadge Mini.','My FieldBadge Mini is on order. My current recorder disconnects.'])
   assert.equal(ownedDevice(question,history,products),'',question);
  for(const question of ['Hypothetical example:\nMy FieldBadge Mini disconnects.',
