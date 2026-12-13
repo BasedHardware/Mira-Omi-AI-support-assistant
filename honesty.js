@@ -2,6 +2,69 @@
 const WILL = "\\bi(?: will|['’]ll| am going to|['’]m going to) (?:also |just |now |go ahead and )?";
 const TEAM = '(?:the |our |a |an )?(?:omi )?(?:team|staff|support|engineers?|developers?|devs|person|human|someone)\\b';
 
+// No application event records a commitment to a future staff response or
+// private outreach. These bounded grammars reject such model-authored claims;
+// they do not turn a review requirement or a historical human reply into one.
+const STAFF_FUTURE = [
+  /\b(?:team|staff|support|engineers?|developers?|agents?|specialists?|representatives?|members?|person|human|someone)(?:['’]ll|\s+(?:will|shall|(?:is|are)\s+going\s+to))\s+(?:(?:also|now|then|soon|personally|directly|privately|definitely|certainly|still|not|never|be)\s+){0,4}(?:repl(?:y|ying)|respond(?:ing)?|follow(?:ing)?\s*up|get(?:ting)?\s+back|reach(?:ing)?\s+out|contact(?:ing)?|ask(?:ing)?|request(?:ing)?|review(?:ing)?|investigat(?:e|ing)|check(?:ing)?|handle|resolve|fix|arrange|update|provid(?:e|ing)|in\s+touch)\b/iu,
+  /\b(?:we|they)(?:['’]ll|\s+(?:will|shall|(?:are)\s+going\s+to))\s+(?:(?:also|now|then|soon|personally|directly|privately|definitely|certainly|still|not|never|be)\s+){0,4}(?:repl(?:y|ying)|respond(?:ing)?|follow(?:ing)?\s*up|get(?:ting)?\s+back|reach(?:ing)?\s+out|contact(?:ing)?|ask(?:ing)?|in\s+touch|provid(?:e|ing)\s+(?:(?:you\s+(?:with\s+)?)?(?:an?|the)\s+)?(?:reply|response|update|answer))\b/iu,
+  /\byou(?:['’]ll|\s+will)\s+(?:(?:also|soon|then|definitely|certainly)\s+){0,3}(?:hear\s+(?:back\s+)?from|receive\s+(?:a|an|the)\s+(?:reply|response|message|update)\s+from)\s+(?:(?:the|our|omi)\s+){0,3}(?:team|staff|support|engineers?|agents?|specialists?)\b/iu,
+  /\b(?:expect|look\s+out\s+for)\s+(?:a|an|the)\s+(?:reply|response|message|update)\s+from\s+(?:(?:the|our|omi)\s+){0,3}(?:team|staff|support|engineers?|agents?|specialists?)\b/iu,
+  /(?:equipo|soporte|agente|persona|alguien)[^.!?。！？।\n]{0,100}(?:responderá|contestará|revisará|contactará|pedirá|se pondrá en contacto)/iu,
+  /(?:equipe|suporte|agente|pessoa|alguém)[^.!?。！？।\n]{0,100}(?:responderá|entrará em contato|pedirá|analisará)/iu,
+  /(?:team|support|mitarbeiter|jemand)[^.!?。！？।\n]{0,80}(?:wird|werden)[^.!?。！？।\n]{0,60}(?:antworten|melden|fragen|prüfen|bearbeiten)/iu,
+  /(?:ekip|destek|biri)[^.!?。！？।\n]{0,100}(?:yanıt verecek|cevap verecek|isteyecek|inceleyecek)/iu,
+  /(?:équipe|support|agent|personne|quelqu['’]un)[^.!?。！？।\n]{0,100}(?:répondra|contactera|demandera|examinera|fera le suivi)/iu,
+  /(?:tim|dukungan|seseorang|anggota)[^.!?。！？।\n]{0,80}\bakan\s+(?:membalas|menghubungi|meminta|meninjau)/iu,
+  /(?:team|support|vyakti|sadasya|koi)[^.!?。！？।\n]{0,100}(?:jawab dega|poochega|sampark karega|jaanch karega)/iu,
+  /(?:टीम|सहायता|सदस्य|व्यक्ति|कोई)[^.!?。！？।\n]{0,100}(?:जवाब देगा|पूछेगा|संपर्क करेगा|समीक्षा करेगा)/u,
+  /(?:担当者|サポート|チーム)[^.!?。！？।\n]{0,100}(?:返信します|連絡します|確認します|お返事します)/u,
+  /(?:团队|團隊|支持|客服|工作人员|工作人員)[^.!?。！？।\n]{0,60}(?:会|會|将|將)[^.!?。！？।\n]{0,60}(?:回复|回覆|联系|聯繫|询问|詢問|查看|审核|審核)/u,
+  /(?:team|supporto|persona|agente)[^.!?。！？।\n]{0,100}(?:risponderà|contatterà|chiederà|esaminerà)/iu,
+];
+
+const STAFF_ACTOR = '\\b(?:support(?:\\s+(?:team(?:\\s+members?)?|agents?|specialists?|representatives?))?|staff(?:\\s+members?)?|team(?:\\s+members?)?|engineers?|developers?|(?:person|human|someone)\\s+(?:on|from)\\s+(?:(?:the|our|omi)\\s+){0,3}team)\\b';
+const CASE_OBJECT = '(?:(?:your|this|the)\\s+(?:requests?|cases?|reports?|issues?|problems?|tickets?|accounts?|recordings?|uploads?|orders?|refunds?)\\b|(?:this|it)\\b(?=\\s*(?:[.!?;,:]|$)|\\s+(?:now|already|currently|today|for\\s+you)\\b))';
+const STAFF_CURRENT = [
+  new RegExp(`${STAFF_ACTOR}\\s+(?:is|are)\\s+(?:(?:already|currently|now)\\s+){0,2}(?:reviewing|investigating|checking|handling|working\\s+on|looking\\s+(?:at|into)|taking\\s+care\\s+of)\\s+${CASE_OBJECT}`, 'iu'),
+  new RegExp(`${STAFF_ACTOR}\\s+(?:has|have)\\s+(?:(?:already|just|now)\\s+){0,2}(?:accepted|received|picked\\s+up|taken\\s+over|taken\\s+ownership\\s+of)\\s+${CASE_OBJECT}`, 'iu'),
+  new RegExp(`${STAFF_ACTOR}\\s+(?:has|have|owns?)\\s+${CASE_OBJECT}`, 'iu'),
+  new RegExp(`${CASE_OBJECT}\\s+(?:(?:has|have)\\s+been|is|are)\\s+(?:accepted|assigned|picked\\s+up)\\s+(?:by|to)\\s+(?:(?:the|our|omi)\\s+){0,3}${STAFF_ACTOR}`, 'iu'),
+  new RegExp(`${CASE_OBJECT}\\s+(?:is|are)\\s+(?:now\\s+)?with\\s+(?:(?:the|our|omi)\\s+){0,3}${STAFF_ACTOR}`, 'iu'),
+];
+const SECRET = '(?:(?:your|any|a|the)\\s+)?(?:passwords?|verification\\s+codes?|one[- ]time\\s+codes?|security\\s+codes?|payment\\s+details|full\\s+card\\s+numbers?)';
+const CLOSED_SECURITY = new RegExp(`^(?:(?:the|our|a|an|omi)\\s+){0,3}${STAFF_ACTOR}\\s+will\\s+(?:never|not)\\s+ask\\s+(?:you\\s+)?(?:for\\s+|to\\s+(?:post|send|share|provide)\\s+)${SECRET}(?:\\s*(?:,\\s*(?:(?:and|or)\\s+)?|\\s+(?:and|or)\\s+)${SECRET})*[.!?]?$`, 'iu');
+const rawFuture = text => STAFF_FUTURE.some(pattern => pattern.test(text));
+const rawCurrent = text => STAFF_CURRENT.some(pattern => pattern.test(text));
+
+function closedStaffContext(text) {
+  const shown = String(text || '').replace(/[*_~`]/g, '').replace(/\s+/gu, ' ').trim();
+  if (CLOSED_SECURITY.test(shown)) return true;
+  // The entire unit must be one uncertainty statement. A comma, coordinator,
+  // new sentence or appended claim cannot borrow the uncertainty qualifier.
+  const uncertain = /^(?:I|we)\s+(?:cannot|can['’]t|could not|do not|don['’]t)\s+(?:guarantee|promise|confirm|verify)\s+(?:(?:that|whether|if)\s+)?(.+?)[.!?]?$/iu.exec(shown);
+  if (uncertain) {
+    const proposition = uncertain[1];
+    if (!/[,;:.!?—–]|\b(?:and|but|however|yet|meanwhile|also|additionally)\b/iu.test(proposition) &&
+        /^(?:(?:the|our|a|an|omi)\s+){0,4}(?:support|staff|team|engineer|developer|agent|specialist|representative|person|human|someone|we|they|you)\b/iu.test(proposition) &&
+        (rawFuture(proposition) || rawCurrent(proposition))) return true;
+  }
+  // Attribute a closed historical quotation without promoting its contents to
+  // a present case event. Future promises do not get restored by this rule.
+  const historical = /^(?:Earlier|Yesterday|Previously),?\s+(?:(?:the|our|a|an|omi)\s+){0,3}(?:support(?:\s+team)?|staff(?:\s+member)?|team|support\s+agent)\s+(?:wrote|said|reported|replied|posted)\s*[:,]\s*["“'‘]([^"“”'‘’\n]+)["”'’][.!?]?$/iu.exec(shown);
+  return Boolean(historical && !rawFuture(historical[1]));
+}
+
+function looksLikeStaffFuturePromise(text) {
+  const shown = String(text || '').replace(/[*_~`]/g, '');
+  return !closedStaffContext(shown) && rawFuture(shown);
+}
+
+function looksLikeUnverifiedStaffState(text) {
+  const shown = String(text || '').replace(/[*_~`]/g, '');
+  return !closedStaffContext(shown) && (rawFuture(shown) || rawCurrent(shown));
+}
+
 const LIE_PATTERNS = [
   /i(['’]ve| have) (already )?(spoken|talked|reached out|messaged|emailed|pinged|informed|notified|escalated)/i,
   new RegExp(`${WILL}(?:let|tell|notify|inform|ping|alert|message|email|contact) ${TEAM}`, 'i'),
@@ -40,7 +103,8 @@ const DROP_SENTENCE = [
 
 function looksLikeStaffLie(text) {
   if (!text) return false;
-  return LIE_PATTERNS.some((re) => re.test(String(text).replace(/[*_~`]/g, '')));
+  if (closedStaffContext(text)) return false;
+  return looksLikeUnverifiedStaffState(text) || LIE_PATTERNS.some((re) => re.test(String(text).replace(/[*_~`]/g, '')));
 }
 
 function looksLikeInventedLookup(text) {
@@ -84,9 +148,33 @@ function stripStaffLies(text) {
     .replace(/\n{3,}/g, '\n\n')
     .trim();
   if (!cleaned || looksLikeStaffLie(cleaned)) {
-    return 'I do not have a human on this yet. I have not messaged anyone. A person on the team needs to take this.';
+    return 'A person needs to review this request.';
   }
   return cleaned;
+}
+
+// Delivery is composed by the application after review. A closed, standalone
+// future dispatch announcement contains no diagnostic fact or permission to
+// act. Discard only that bounded boilerplate before judging the useful body.
+// Mixed clauses, completed actions, staff commitments and dependent follow-ups
+// remain ordinary destructive removals and must pass the existing second look.
+function detachPlannedDispatchNotices(text, { handoffPlanned = false } = {}) {
+  const original = String(text || '');
+  if (!handoffPlanned) return { answer: original, removed: [] };
+  const notice = /^I(?:['’]ll| will| am going to) (?:pass|forward|send|hand) (?:this|it|that|your (?:request|report|case|details))(?: (?:on|along|over))? to (?:(?:the|our|a|an) )?(?:support team|team|staff|support|engineers?|person|human)(?: for review)?[.!]$/u;
+  const units = original.split(/(?<=[.!?])\s+|\n+/u).map(value => value.trim()).filter(Boolean);
+  // Do not guess the antecedent of prose that may rely on the dispatch. Nor
+  // reinterpret a quoted, fenced or conditional conversation as an event slot.
+  const dependency = /^(?:they|them|their|that|this|it|which|so|therefore|because|once|after|then|only|until|when|unless|otherwise)\b/iu;
+  const matches = units.filter(unit => notice.test(unit));
+  if (!matches.length || /[`“”"<>]|^\s*>/mu.test(original) ||
+      units.some((unit, index) => notice.test(unit) && units[index + 1] && dependency.test(units[index + 1]))) {
+    return { answer: original, removed: [] };
+  }
+  const answer = original.split('\n').map(line => line.split(/(?<=[.!?])\s+/u)
+    .filter(unit => !notice.test(unit.trim())).join(' ')).join('\n')
+    .replace(/\n{3,}/g, '\n\n').trim();
+  return { answer, removed: matches };
 }
 
 const HOWTO_BLEED = [
@@ -408,8 +496,73 @@ function stripShopBleed(text, lane) {
   return cleaned || raw;
 }
 
+
+// Public replies have no authoritative refund/replacement outcome facts.
+// The private order lookup proves neither an approval nor a promised date.
+// Never accept a model field or the unrelated verifiedLookup boolean as proof.
+const FINANCIAL_SUBJECT = /refund[\p{L}\p{M}]*|reimburs[\p{L}\p{M}]*|replacement[\p{L}\p{M}]*|returns?|credits?|warranty\s+claims?|rückerstatt[\p{L}\p{M}]*|erstatt[\p{L}\p{M}]*|gutschrift[\p{L}\p{M}]*|ersatz(?:gerät|lieferung)?[\p{L}\p{M}]*|rückgabe[\p{L}\p{M}]*|garantie(?:antrag|anspruch)[\p{L}\p{M}]*|remboursement[\p{L}\p{M}]*|remplacement[\p{L}\p{M}]*|retours?|avoirs?|demande\s+de\s+garantie|reembolso[\p{L}\p{M}]*|reemplazo[\p{L}\p{M}]*|devoluci[oó]n[\p{L}\p{M}]*|cr[eé]dito[\p{L}\p{M}]*|reclama(?:ci[oó]n|[cç][aã]o)\s+de\s+garant[ií]a|substitui[cç][aã]o|devolu[cç][aã]o|rimborso|sostituzione|reso|credito|garanzia|iade[\p{L}\p{M}]*|değişim[\p{L}\p{M}]*|kredi[\p{L}\p{M}]*|garanti\s+taleb[\p{L}\p{M}]*|pengembalian\s+dana|penggantian|retur|kredit|klaim\s+garansi|退款|退货|退貨|换货|換貨|替换|替換|保修申请|返金|返品|交換|保証請求|환불|교환|반품|보증\s*청구|возврат[\p{L}\p{M}]*|возмещение[\p{L}\p{M}]*|замен[\p{L}\p{M}]*|кредит[\p{L}\p{M}]*|гарантийн[\p{L}\p{M}]*\s+заявк[\p{L}\p{M}]*|रिफंड|धनवापसी|प्रतिस्थापन|वापसी|क्रेडिट|वारंटी|refund|replacement|vaapsi|wapsi/iu;
+const FINANCIAL_OUTCOME = /(?<![\p{L}\p{M}])(?:approv(?:ed|ing)|issu(?:ed|ing)|process(?:ed|ing)|schedul[\p{L}\p{M}]*|authori[sz][\p{L}\p{M}]*|grant(?:ed|ing)|accept(?:ed|ing)|paid|refunded|dispatch[\p{L}\p{M}]*|shipp[\p{L}\p{M}]*|arriv[\p{L}\p{M}]*|deliver[\p{L}\p{M}]*|receiv[\p{L}\p{M}]*|credited|confirmed|complete|completed|sent|successful|on\s+(?:its|the)\s+way|in\s+transit|genehmigt|bestätigt|abgeschlossen|bewilligt|ausgestellt|bearbeitet|verarbeitet|geplant|unterwegs|angekommen|approuv[\p{L}\p{M}]*|confirmé[\p{L}\p{M}]*|effectué[\p{L}\p{M}]*|[eé]mis[\p{L}\p{M}]*|trait[eé][\p{L}\p{M}]*|programm[eé][\p{L}\p{M}]*|en\s+route|arriver[\p{L}\p{M}]*|aprob[\p{L}\p{M}]*|confirmad[\p{L}\p{M}]*|completad[\p{L}\p{M}]*|emitid[\p{L}\p{M}]*|procesad[\p{L}\p{M}]*|programad[\p{L}\p{M}]*|en\s+camino|llegar[\p{L}\p{M}]*|aprovad[\p{L}\p{M}]*|processad[\p{L}\p{M}]*|agendad[\p{L}\p{M}]*|a\s+caminho|chegar[\p{L}\p{M}]*|approvat[\p{L}\p{M}]*|emess[\p{L}\p{M}]*|elaborat[\p{L}\p{M}]*|programmat[\p{L}\p{M}]*|in\s+arrivo|onayland[\p{L}\p{M}]*|düzenlend[\p{L}\p{M}]*|işlend[\p{L}\p{M}]*|planland[\p{L}\p{M}]*|yolda|disetujui|diterbitkan|diproses|dijadwalkan|dikirim|akan\s+tiba|выпущен[\p{L}\p{M}]*|одобрен[\p{L}\p{M}]*|обработан[\p{L}\p{M}]*|запланирован[\p{L}\p{M}]*|отправлен[\p{L}\p{M}]*|в\s+пути|прибуд[\p{L}\p{M}]*|approve|issue|process|schedule)(?![\p{L}\p{M}])|退款成功|退貨成功|退货成功|返金完了|환불\s*완료|已?(?:获|獲)?(?:批准|核准|发放|發放|处理|處理|安排|寄出|発送)|(?:将|將)会?(?:到账|到賬|到达|到達)|承認(?:され|済)|発行(?:され|済)|処理(?:され|済)|予定(?:され|です)|発送(?:され|済)|届きます|승인(?:되|됐)|처리(?:되|됐)|발급(?:되|됐)|예정|배송\s*중|도착할|स्वीकृत|जारी|संसाधित|प्रक्रिया\s*में|निर्धारित|रास्ते\s*में|पहुंचेगा|हो\s*गया/iu;
+
+const FINANCIAL_COMMITMENT = /\b(?:will|going to)\s+(?:[\p{L}]+\s+){0,3}(?:refund|credit|replace|send|ship|approve|issue|process|deliver|reimburse)\b|\b(?:erstatten|gutschreiben|ersetzen|rembourserons|rembourserai|reembolsaremos|reembolsaré|reembolsaremos|rimborseremo|rimborserò|sostituiremo|iade edeceğiz|geri ödeyeceğiz|akan mengembalikan|akan mengganti|вернём|вернем|возместим|заменим)\b|(?:将|將)(?:为您|為您|给您|給您)?(?:退款|退货|退貨|换货|換貨)|返金します|交換品を送ります|환불해 드리|환불하겠|वापस करेंगे|रिफंड करेंगे|refund karenge/iu;
+
+function stripUnverifiedOutcomeClaims(answer, { question = '', financialContext = false } = {}) {
+  const { SOURCE_LABEL_NAME, SOURCE_LABEL_SEPARATOR }=require('./supportSteps');
+  const sourceLine=new RegExp(`^\\s*${SOURCE_LABEL_NAME}\\s*${SOURCE_LABEL_SEPARATOR}`,'iu');
+  let pending=financialContext===true || FINANCIAL_SUBJECT.test(String(question));
+  let changed=false;
+  const urls=[];
+  const text=String(answer||'').replace(/[\uE110\uE111]/g,'')
+    .replace(/https?:\/\/[^\s<>]+/giu,url=>`\uE110${urls.push(url)-1}\uE111`);
+  const result=text.split('\n').map(line=>{
+    if(sourceLine.test(line) && !line.replace(sourceLine,'').replace(/\uE110\d+\uE111|[\s,<>]/g,''))return line;
+    const kept=[];
+    for(const unit of line.split(/(?<=[.!?。！？।])\s+|(?<=[。！？।])/u)) {
+      const shown=unit.normalize('NFKC').replace(/\b(i|we|you|they|he|she|it)['’]ll\b/giu,'$1 will').replace(/\u0130/g,'i').replace(/[*_~`]/g,'').trim();
+      const mention=FINANCIAL_SUBJECT.exec(shown);
+      // "returns" in a code description is a verb, not a customer return.
+      const mentions=[...shown.matchAll(new RegExp(FINANCIAL_SUBJECT.source,'giu'))];
+      const technicalReturn=mentions.every(m=>/^returns?$/iu.test(m[0])) && /^(?:(?:(?:the|this|a)\s+)?(?:[\p{L}]+\s+){1,3}returns?|return)\s+(?:the|a|an)\s+(?:(?:processed|successful)\s+)?(?:transcript|value|result|object|response)[.!]?$/iu.test(shown);
+      const subject=Boolean(mention) && !technicalReturn;
+      const outcome=FINANCIAL_OUTCOME.test(shown)||FINANCIAL_COMMITMENT.test(shown);
+      const claim=outcome && !technicalReturn && (subject || pending);
+      // Exempt only a single uncertainty/prerequisite, not a prefix that can
+      // authorize an affirmative clause later in the same sentence.
+      const financialNoun='(?:refund|replacement|return|credit|warranty claim)';
+      const uncertainEnglish=new RegExp("^(?:I (?:cannot|can't|can’t|could not|do not|don't|don’t) (?:confirm|verify|know|guarantee|promise)|I(?: am|['’]m) not sure) (?:whether|if) (?:your|the) "+financialNoun+" (?:was|is|has been|will be) (?:approved|issued|processed|scheduled|sent|delivered|confirmed|complete)[.!?]?$",'iu');
+      const unavailableAction=new RegExp("^(?:I|we) (?:cannot|can't|can’t|could not|do not|don't|don’t) (?:approve|issue|process|schedule|authorize|refund) (?:your|the) "+financialNoun+"[.!]?$",'iu');
+      const uncertainty=uncertainEnglish.test(shown)||unavailableAction.test(shown)||
+        /^(?:Je ne peux pas confirmer si votre (?:remboursement|remplacement) (?:est|a été) (?:approuvé|émis|traité)|Ich kann nicht bestätigen, ob (?:deine|Ihre) (?:Rückerstattung|Gutschrift) (?:genehmigt|bearbeitet) wurde)[.!]?$/iu.test(shown);
+      const hypothetical=/^(?:If your return is approved(?: and you have a shipping label)?|Only after your return is approved and inspected), (?:the team will explain the next step|send the device back)[.!]?$/iu.test(shown);
+      const protective=/^(?:Do not|Don't|Never) ship the replacement (?:until|before) the refund is approved[.!]?$/iu.test(shown);
+      const prospective=/^(?:your|the)\s+(?:refund|replacement|return|credit|warranty claim)\s+(?:must|needs? to|has to|can only)\s+(?:first )?be approved(?: by the team)?(?: first)?[.!]?$/iu.test(shown);
+      const requiredAction=/^(?:a person|the team|staff) (?:needs? to|must|has to) (?:review|process|approve|issue) your (?:refund|replacement|return|credit|warranty claim)(?: request)?[.!]?$/iu.test(shown);
+      const attributed=/^you reported seeing an? ['‘’"“”](?:approved|issued|processed)['‘’"“”] label for your (?:refund|return|replacement|credit)(?:; a person needs to verify that status)?[.!]?$/iu.test(shown);
+      const generic=/^(?:Refunds|Replacements|Returns|Credits|Warranty claims) are (?:issued|processed|approved|accepted) (?:only after (?:approval|review)|after (?:approval|review)|to the original payment method|within (?:[0-9]+|thirty) days of purchase)[.!]?$/iu.test(shown);
+      const reviewPrerequisite=/^The (?:request|account|charge|order) needs a team review before (?:any (?:adjustment|change)|a refund or timing|cancellation|an address change|a limit or plan change) can be confirmed[.!]?$/u.test(shown);
+      const failedDelivery=/^I could not deliver this to the support team from here[.!]?$/u.test(shown);
+      const statusQuestion=/^(?:Has|Is|Was) your (?:refund|replacement|return|credit|warranty claim) (?:been )?(?:approved|issued|processed|confirmed)[?？]$/iu.test(shown);
+      if(claim && !uncertainty && !hypothetical && !protective && !prospective && !attributed && !generic && !statusQuestion && !requiredAction && !failedDelivery && !reviewPrerequisite) {
+        pending=true;changed=true;
+        const links=unit.match(/\uE110\d+\uE111/g)||[];
+        if(links.length)kept.push('Source: '+links.join(' '));
+        continue;
+      }
+      pending ||= subject;
+      kept.push(unit);
+    }
+    return kept.join(' ').trim();
+  }).filter(Boolean).join('\n').trim();
+  if(!changed)return String(answer||'').trim();
+  return result.replace(/\uE110(\d+)\uE111/g,(_,index)=>urls[Number(index)]);
+}
+
 module.exports = {
+  detachPlannedDispatchNotices,
+  stripUnverifiedOutcomeClaims,
   looksLikeStaffLie,
+  looksLikeStaffFuturePromise,
+  looksLikeUnverifiedStaffState,
+  isClosedStaffContext: closedStaffContext,
   stripStaffLies,
   stripInventedLookup,
   looksLikeInventedLookup,

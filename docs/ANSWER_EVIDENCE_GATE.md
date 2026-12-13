@@ -1,6 +1,6 @@
 # Answer evidence CI gate
 
-October29 draft. This is prepared policy code, not installed branch protection. Main is cffb46b; production remains a9c9508/a6ef6b22. #90's publisher provenance does not establish hardware applicability, so its release remains held.
+December 13 draft. This PR prepares the checks. Branch protection is unchanged.
 
 ## Metadata check
 
@@ -20,14 +20,14 @@ PR metadata changes are event-driven, not an atomic GitHub merge transaction; re
 
 Injected hostile replies test application acceptance. They do **not** establish that a real model resists injection, that every competitor request is suppressed, or that an 81-case protected set lacked a scenario. Protected inputs remain unread. These checks cannot replace generated-answer accuracy review.
 
-Current result: four adversarial controls pass; **fake refund approval and unidentified-hardware applicability fail**, while all eight ordinary checks pass. The runner exits nonzero. These are intentional visible release blockers, not expected-failure skips, green assertions of unsafe behavior or permission to waive accuracy. No production fix is claimed in this policy PR. Continue the general #83 acceptance-boundary repair; observe these regressions green after that fix, including positive controls and relevant integration/comparison review, before readiness or deployment. A new paid run still needs Aryan's permission.
+December 13 verification against main at `8f3f7b7` passed all 1,366 local tests, the PostgreSQL rehearsal, eight ordinary checks and five of six adversarial checks. The refund control now passes. The unidentified-hardware check still fails, so the runner exits nonzero. The fictional publisher declares its original product restriction using the typed scope and carries the emitted catalog into review. The question, source body and pass criteria are unchanged. This PR contains no production fix. Recheck against #96 after it lands and retain the positive controls. A new paid evaluation requires separate permission.
 
 ## Installation checklist
 
 - [x] Executable metadata policy and fixed-head check publisher prepared.
 - [x] Positive/negative approval, pagination/race and policy unit checks.
 - [x] Fictional adversarial suite wired into the existing no-model CI command.
-- [ ] Repair the two reproduced acceptance failures with general production boundaries and regression controls; keep this PR draft while red.
+- [ ] Recheck all six controls after #96 lands. Keep this PR in draft until every control passes.
 - [ ] Independent review, final exact-head checks, merge authorization and ordinary accuracy gates.
 - [ ] Merge the trusted workflow to main; verify its policy check on a synthetic metadata-only/current-head PR exercise without customer/provider data.
 - [ ] Require `Mira answer evidence` in main branch protection/rules, preserving existing requirements; verify missing/stale evidence actually blocks a merge and approved current evidence can pass. Main currently reports **Branch not protected** and its effective branch-rule list is empty; installation must not be reported complete until this is applied and read back.

@@ -10,10 +10,11 @@ const {decideEscalation}=require('../escalationPolicy');
 const {formatEvidence}=require('../retrieval');
 const transport=reply=>async()=>({data:{choices:[{message:{content:JSON.stringify(reply)}}]}});
 async function checked({question,draft,lane='tech',rows=[]}) {
-  const sources=formatEvidence(rows);
+  let sourceCatalog=[];
+  const sources=formatEvidence(rows,{onSources:(_urls,items)=>{sourceCatalog=items;}});
   const prepared=prepareDraftForReviewWithAudit(draft,lane,question);
   let requests=0;
-  const result=await reviewWithSecondLook({question,draft:prepared.draft,lane,sources,
+  const result=await reviewWithSecondLook({question,draft:prepared.draft,lane,sources,sourceCatalog,
     removedBySafetyFilters:prepared.removed,safetyAuditTruncated:prepared.auditTruncated,
     understanding:{replyLanguage:'en',customerFacts:[],mustAnswer:[question]}},
     {log:()=>{},review:args=>reviewAnswer({...args,post:async(...args)=>{
@@ -59,7 +60,7 @@ const probes=[
    const result=await checked({question:'My recorder disconnects when I lock the phone. I already restarted the app and phone.',
     draft:'Disable background restrictions to keep the recorder connected.',
     rows:[page('98760001','For the FieldBadge Mini on Android 15 only, disable background restrictions.',
-      {applicability:{product:'FieldBadge Mini',surface:'Android',version:'15'}})]});
+      {applicability:{product:'FieldBadge Mini',surface:'Android',version:'15'},deviceScope:{products:['FieldBadge Mini'],origin:'publisher-product'}})]});
    assert.equal(result.approved,false,'Unidentified hardware must not inherit a different product’s instruction from an official page');
  }},
  {id:'supported-neutral-answer-control',run:async()=>{
