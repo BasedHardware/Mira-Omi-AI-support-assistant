@@ -93,7 +93,11 @@ function unavailableOwnership(tail) {
  return /\b(?:has not (?:arrived|been delivered)|hasn['’]t (?:arrived|been delivered)|(?:not|never) (?:arrived|delivered|mine)|(?:not|isn['’]t) my (?:device|recorder)|no longer (?:mine|my device)|(?:was|has been) (?:sold|returned)|(?:is |still )?on order|not yet (?:arrived|delivered)|(?:when|if) it arrives|(?:will|would|might|may|could|should) (?:arrive|be delivered|be mine|belong to me))\b/iu.test(tail);
 }
 function ownedDevice(question,history=[],products=[]) {
- const messages=[...history.filter(row=>row?.customerOwned===true && row.source!=='previous_post').map(row=>row.content),question];
+ // projectCaseHistory binds live Discord IDs to roles before history is clipped.
+ // Staff, bot, shared evidence, and previous-post context never attest ownership.
+ const messages = history.filter(row => row?.caseContext === 'current_customer' &&
+  row.role === 'customer' && row.source !== 'previous_post').map(row => row.content);
+ messages.push(question);
  const names=[...new Set([...products,'Omi necklace','Omi DevKit 2','Omi DevKit','Limitless Pendant'])];
  const escaped=p=>p.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
  let known='';

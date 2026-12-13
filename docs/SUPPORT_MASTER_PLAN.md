@@ -1,6 +1,35 @@
 # Mira: master product plan
 
-Updated October30,2026 (IST). GitHub main is **130319dfc5b1e62a53970507dbd2c3b0459d18ba**. #90 provenance, #93 trace, #95 financial-outcome guard and #92 current-contact handoff are merged; none is deployed. Live remains the verified **a9c9508 / a6ef6b22** rollback after the failed #91 device-applicability smoke. Aryan owns priorities. Product name is Mira, Omi's AI support assistant; technical identifiers stay unchanged.
+## Current code checkpoint — November 23, 2026 (IST)
+
+**Verified runtime on main: `c22ca9338fcbcc26eaa427dfea5c5071aaaf82e8`.** #110 merged as `8674d0e`; #109 merged as `c22ca93`. Combined main matches graded integration9ada783 in JavaScript/JSON and passes [Node20, Node24 and PostgreSQL CI](https://github.com/BasedHardware/Mira-Omi-AI-support-assistant/actions/runs/45224394975). Later documentation-only commits may follow this immutable runtime checkpoint. Production has not been freshly checked; no deployment was requested by this work. Historical October rollout paragraphs below are not current health evidence.
+
+### Current real-thread repair batch — 17 / 100 done on main, 83 / 100 left
+
+| Measure | Done | Left | Meaning |
+| --- | ---: | ---: | --- |
+| #97–#108 technical fixes on main | **2/12 = 17/100** | **10/12 = 83/100** | Rounded, equal-issue completion; not model accuracy or engineering-effort weighting |
+| Release verification for these two new fixes | **0/2 confirmed** | **2/2 pending** | Live SHA/health/smokes require fresh verification and separate manual authorization |
+| Original product milestone implementation | **16/25 = 64/100** | **9/25 = 36/100** | Dated fixed-milestone foundation rubric; these refinements earn no duplicate milestone credit |
+| Original combined delivery rubric | **56/100** | **44/100** | Historical evidence ledger, not a fresh product-wide reliability estimate |
+
+[Machine-readable current batch](MIRA_RELIABILITY_STATUS.json) keeps the exact denominator, evidence and release distinction. The original [milestone ledger](SUPPORT_PROGRESS.json) remains dated; it is not silently re-audited or relabelled as current answer accuracy. Full original A–E acceptance remains2/21, with unfinished scope below preserved.
+
+**Completed and closed as technical work:** [#98](https://github.com/BasedHardware/Mira-Omi-AI-support-assistant/issues/98) through [#110](https://github.com/BasedHardware/Mira-Omi-AI-support-assistant/pull/110), and [#100](https://github.com/BasedHardware/Mira-Omi-AI-support-assistant/issues/100) through [#109](https://github.com/BasedHardware/Mira-Omi-AI-support-assistant/pull/109). **Release remains open in [#111](https://github.com/BasedHardware/Mira-Omi-AI-support-assistant/issues/111).** Closure records verified code on main, not deployment, recovery or customer confirmation. No issue is dropped or assigned for appearance.
+
+The handoff repair uses the matching durable case for sent/accepted/unconfirmed/failed notices and preserves useful reviewed help when a bounded standalone dispatch announcement is removed. The context repair projects raw Discord history by stable customer ID before deterministic routing and model context. Historical staff/Mira notes need immutable Reply/mention linkage and stay unverified conversation. Named-only or ambiguous old findings are withheld; shared official pointers retain ordinary catalog/relevance checks. Memory/other optional enablement is not authorized and no flag was changed.
+
+**Quality evidence:** under Aryan's instruction to review alone, Codex read all raw stages and finals as maintainer self-review, with no independence claim. Repaired A passed11/12 versus repository-main130319d2/12 with40 requests; B passed11/12 versus repaired-H10/12 with44 requests. No candidate-only material final failure or protected-handoff regression occurred. These are different selected synthetic case sets, not current-product accuracy. The original41-request A remains a preserved failure, repaired generally before the replacement. The replacement pair used84/192 maximum requests;125 total including the failed first run. All single-use grants are consumed or superseded; no automatic rerun is permitted. [Full dispositions](HANDOFF_COMPARISON_2026-11-23.md) · [case boundary](CASE_BOUND_CONTEXT.md) · [handoff boundary](HANDOFF_STATE_COPY.md).
+
+**Still open in this batch:** #97 paid accessory/warranty; #99 peer-directed silence; #101 supplied media/error text; #102 adjacent-message freshness; #103 current intent over an old offer; #104 account-linking intent; #105 unrelated/negated recording-loss warnings; #106 version/release applicability; #107 battery charging versus billing; #108 existing return/support-ticket status. The full [twelve-issue audit](REAL_THREAD_RELIABILITY_AUDIT_2026-11-23.md) retains the separate causes and evidence.
+
+**Warning candidate integration:** this branch adds only closed Hindi prohibition recognition, with separate local/handler/replay evidence. It is not part of the accepted A/B runs or the main checkpoint above; final integration/CI/quality disposition remain before readiness. [Checklist](ROMANIZED_CUSTODY_WARNING.md).
+
+**Next work:** prepare the already-tested separate Hindi custody-warning repair without folding it into the accepted trials; then #107/#103 routing and #102 freshness. The warning branch has1,323 tests/eight no-model checks and known-response replay but is not on this checkpoint's runtime. Both trials retain a shared Hindi warning-loss or false-warning weakness; raw staff-reason metadata can still invent attempts or absence-of-release claims after final review repairs the public answer. Preserve those #83/#105/#106 gaps. Existing draft #94/#96 requirements, #51/#53–#58/#62/#65/#83/#85 and all memory/privacy/release gates remain. Runtime PR queue is #94/#96; bookkeeping and future drafts must respect the standing three-PR cap. No deployment, customer message or optional enablement is authorized by this checkpoint.
+
+## Historical October30 checkpoint
+
+Updated October30,2026 (IST). GitHub main is **9b7154df6226dec6bfea5a32e2225e9f7d627019**. #90 provenance, #93 trace and #95 financial-outcome guard are merged; none is deployed. Live remains the verified **a9c9508 / a6ef6b22** rollback after the failed #91 device-applicability smoke. Aryan owns priorities. Product name is Mira, Omi's AI support assistant; technical identifiers stay unchanged.
 
 ## October30 — production fixes and acceptance gates
 
@@ -16,7 +45,7 @@ Updated October30,2026 (IST). GitHub main is **130319dfc5b1e62a53970507dbd2c3b04
 
 **Required check installation is still pending and reserved to Aryan.** After #94 merges, give the exact main protection/ruleset setting for `Mira answer evidence`. Do not change settings unless Aryan explicitly delegates that action. One combined exact-SHA release follows only after all relevant gates, verified current rollback/off-state and24-hour spacing; then Aryan sends the three sequential smokes. No Discord test is needed yet.
 
-## Current score — 56 / 100 done, 44 / 100 left
+## Dated product milestone rubric — 56 / 100 delivered, 44 / 100 left
 
 This is **evidence-backed delivery completion, not answer accuracy, reliability probability or model speed**. It uses the existing fixed 25-milestone × four-stage rubric, not a new estimate or PR count.
 

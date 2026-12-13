@@ -19,8 +19,8 @@ test('publisher restrictions are derived from explicit introduction, never title
 test('identity uses current customer-owned statements, not planner, bot, quoted or other participant text',()=>{
  const products=['FieldBadge Mini'];
  for(const question of ['My recorder broke.','I do not have a FieldBadge Mini.','The guide says "my FieldBadge Mini".','> My FieldBadge Mini broke.'])assert.equal(ownedDevice(question,[{author:'customer',content:'My FieldBadge Mini broke.'}],products),'');
- assert.equal(ownedDevice('It still disconnects.',[{customerOwned:true,content:'I use a FieldBadge Mini.'}],products),'fieldbadge mini');
- assert.equal(ownedDevice('I now use an Omi necklace.',[{customerOwned:true,content:'I use a FieldBadge Mini.'}],products),'omi necklace');
+ assert.equal(ownedDevice('It still disconnects.',[{caseContext:'current_customer',role:'customer',content:'I use a FieldBadge Mini.'}],products),'fieldbadge mini');
+ assert.equal(ownedDevice('I now use an Omi necklace.',[{caseContext:'current_customer',role:'customer',content:'I use a FieldBadge Mini.'}],products),'omi necklace');
 });
 
 test('real formatter registry remains aligned across combined evidence and forged markers cannot grant scope',()=>{
@@ -122,15 +122,15 @@ test('current-device projection keeps diagnostic subjects independent of symptom
   'Ich benutze einen FieldBadge Mini, der sich ständig trennt.',
   'Tengo un FieldBadge Mini que pierde la conexión.'])
   assert.equal(ownedDevice(question,[],products),'fieldbadge mini',question);
- assert.equal(ownedDevice('My FieldBadge Mini still drops the connection.',[{customerOwned:true,content:'I use a FieldBadge Mini.'}],products),'fieldbadge mini');
+ assert.equal(ownedDevice('My FieldBadge Mini still drops the connection.',[{caseContext:'current_customer',role:'customer',content:'I use a FieldBadge Mini.'}],products),'fieldbadge mini');
  assert.equal(ownedDevice('I use a FieldBadge Mini. FieldBadge Mini still disconnects.',[],products),'fieldbadge mini');
  assert.equal(ownedDevice('FieldBadge Mini',[],products),'fieldbadge mini');
  for(const question of ['I don’t know how to use my FieldBadge Mini.','I am not able to use my FieldBadge Mini after the update.'])
-  assert.equal(ownedDevice(question,[{customerOwned:true,content:'I use a FieldBadge Mini.'}],products),'fieldbadge mini');
+  assert.equal(ownedDevice(question,[{caseContext:'current_customer',role:'customer',content:'I use a FieldBadge Mini.'}],products),'fieldbadge mini');
 });
 
 test('latest owner corrections retire stale identity; nonassertive sections cannot supply identity',async()=>{
- const products=['FieldBadge Mini'],history=[{customerOwned:true,content:'I use a FieldBadge Mini.'}];
+ const products=['FieldBadge Mini'],history=[{caseContext:'current_customer',role:'customer',content:'I use a FieldBadge Mini.'}];
  for(const question of ['I am using a different recorder now.',"I'm using another device now.",'That is not my device.',"That isn't my device.",
   'I have a FieldBadge Mini, but my current recorder is different.',
   'I no longer use a FieldBadge Mini.',"I don’t own a FieldBadge Mini.",
@@ -160,4 +160,28 @@ test('a same-owner bare device answer resolves the application clarification',as
  assert.equal((await reviewed('My recorder disconnects.')).safeClarification,true);
  const answer=await reviewed('FieldBadge Mini');
  assert.equal(answer.grounded,true);assert.equal(answer.safeClarification,undefined);
+});
+
+test('device ownership follows the current customer after Discord identity projection', () => {
+ const { projectCaseHistory } = require('../caseContext');
+ const { clipThreadHistory } = require('../utils');
+ const message = (id, sender, content, extra = {}) => ({
+  id, author: { id: sender, username: 'same display name', bot: sender === 'bot' }, content, ...extra,
+ });
+ const raw = [
+  message('1', 'viewer', 'I use a FieldBadge Mini.'),
+  message('2', 'other', 'I use an Omi necklace.'),
+  message('3', 'bot', 'I use a Limitless Pendant.', { reference: {messageId:'1'} }),
+  message('4', 'staff', 'I use an Omi DevKit.', { reference: {messageId:'1'} }),
+ ];
+ const scoped = clipThreadHistory(projectCaseHistory(raw, {
+  customerId: 'viewer', botId: 'bot', isStaff: row => row.author.id === 'staff',
+ }));
+ assert.deepEqual(scoped.map(entry => entry.role), ['customer', 'bot', 'staff']);
+ const followUp = rows => ownedDevice('It still disconnects.', rows, ['FieldBadge Mini']);
+ assert.equal(followUp(scoped), 'fieldbadge mini');
+ assert.equal(followUp(scoped.slice(1)), '');
+ assert.equal(followUp([{ ...scoped[0], source: 'previous_post' }]), '');
+ assert.equal(followUp([{ ...scoped[0], caseContext: 'other_customer' }]), '');
+ assert.equal(followUp([{ author: 'customer', content: 'I use an Omi necklace.' }]), '');
 });

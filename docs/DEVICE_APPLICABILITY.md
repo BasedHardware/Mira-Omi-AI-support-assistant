@@ -27,3 +27,11 @@ Independent review found the boundary broad enough to require an approved paid c
 October30 independent findings: future and quoted ownership cannot establish current hardware; negated symptoms must not erase identity; legacy untyped software metadata is not hardware; only publisher URLs may supply restrictions; negated declarations are not restrictions; missing scope is traced unknown; custody warnings do not imply an investigation. Repaired integrated local full1,292/no-model8 pass; final frozen re-review/current CI/paid grant remain pending.
 
 Second review repairs: current ownership excludes multiple owned devices, undelivered products, tilde fences and multiline copied quotes. Generic audience/activity/platform declarations do not become hardware scope. The #94 hardware fixture keeps its original question/body/assertion but explicitly types the intended known publisher restriction; ambiguous legacy software retains a separate must-keep control. The safe clarification has application-owned confidence, so an uncertain discarded draft alone does not force a handoff; independent protected/person signals remain. Full1,294 and six typed-contract scenario assertions pass locally; final integration/review/CI and approved provider comparison remain required.
+
+## December 13 integration checklist
+
+- [x] Bind device ownership to the current customer's messages after the history changes on main at `8f3f7b7`. Ignore previous posts, other customers, staff and assistant turns even after clipping.
+- [x] Verify all 1,378 local tests, eight no-model checks, six fictional acceptance probes with typed publisher scope and the isolated PostgreSQL rehearsal. No provider requests were made.
+- [ ] Check hosted Node 20, Node 24 and PostgreSQL jobs for the final commit.
+- [ ] Repeat independent review and the separately approved generated-answer comparison against current main. The deterministic probes do not measure real model quality.
+- [ ] Review and authorize release separately before deployment or Discord checks.

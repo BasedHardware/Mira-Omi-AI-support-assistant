@@ -6,6 +6,8 @@ const express = require('express');
 const db = require('./db');
 const { queryAgent, reviewAnswer, understandQuestion, contextualQuestion, officialHandoffLinks } = require('./commandcode');
 const { splitHistory } = require('./supportContextFormat');
+const { projectCaseHistory, customerHistory } = require('./caseContext');
+const { sharedSourceHints } = require('./contextSources');
 const telegram = require('./telegram');
 const {
   isOnCooldown,
@@ -16,6 +18,7 @@ const {
   clipForDiscord,
   clipThreadHistory,
   escalateReply,
+  handoffState,
   inThreadReply,
   rewriteUserMentions,
   wantsAuthorPing,
@@ -53,12 +56,11 @@ const commands = require('./commands');
 const { buildToolFacts, OFFICIAL } = require('./prompt');
 const { relevantDocs, canonicalizeGithubDocsEvidence } = require('./docs');
 const { relevantFeedback } = require('./feedback');
-const { combineEvidence } = require('./retrieval');
+const { combineEvidenceWithCatalog } = require('./retrieval');
 const { matchingRelease } = require('./releases');
 const { prepareDraftForReview, prepareDraftForReviewWithAudit, presentReviewedAnswer, fitPublicReply, ensureNonEmptyAnswer, addUnsyncedDataWarning, hasUnsyncedDataRisk, stripUnverifiedOrderClaims } = require('./answerPipeline');
 const { getRemovalAudit } = require('./answerFilterAudit');
 const { newUsageCounters, addStageUsage, timingLogLine } = require('./timing');
-const {combineEvidenceWithCatalog}=require('./retrieval');
 const {applicabilityDecision}=require('./deviceApplicability');
 const { approvedReview, reviewWithSecondLook } = require('./reviewDecision');
 const { reviewRejectionReply } = require('./supportReplyCopy');
@@ -443,14 +445,10 @@ async function directContinuationHistory(message) {
     original = await fetchReferencedMessage(referenced);
   }
 
-  const entries = [];
-  const originalText = messageCaption(original?.content || '');
-  if (originalText) {
-    entries.push({ author: original?.author?.username || 'customer', content: originalText, customerOwned:original?.author?.id===message.author.id && original?.author?.bot!==true });
-  }
-  const botText = String(referenced.content || '').trim();
-  if (botText) entries.push({ author: 'bot', content: botText });
-  return clipThreadHistory(entries);
+  const originalContext = original ? { ...original, content: messageCaption(original.content) } : null;
+  return clipThreadHistory(projectCaseHistory([originalContext, referenced, message].filter(Boolean), {
+    customerId: message.author.id, botId: client.user.id, excludeId: message.id, isStaff: isStaffMessage,
+  }));
 }
 
 async function hasEarlierMessages(channel, messageId) {
@@ -463,22 +461,25 @@ async function hasEarlierMessages(channel, messageId) {
   }
 }
 
-async function getHistory(channel, excludeId, customerId) {
+async function getHistory(channel, currentMessage) {
   // Parent #vector-test is a pile of unrelated tickets. Only follow-ups
   // inside an existing Handoff or help post may see prior messages.
   const samePost = channel.isThread?.() && (isHelpThread(channel) || isTestChannel(channel));
   if (!isTrustedHandoffThread(channel) && !samePost) return [];
   const messages = await channel.messages.fetch({ limit: 50 });
-  if (learning().contextEnabled && learning().supports(channel)) return clipThreadHistory(await learning().history(channel, excludeId, [...messages.values()], customerId));
-  const entries = [...messages.values()]
-    .reverse()
-    .filter((m) => m.id !== excludeId)
-    .map((m) => ({
-      author: m.author.bot ? 'bot' : m.author.username,
-      content: m.content,
-      customerOwned:m.author.id===customerId && m.author.bot!==true,
-    }));
-  return clipThreadHistory(entries);
+  // Keep raw Discord identity/reply evidence until after customer projection.
+  // Include the triggering message even if Discord's bounded page omitted it.
+  const live = [...new Map([...messages.values(), currentMessage].map(row => [row.id, row])).values()];
+  const project = (raw, { customerId, excludeId } = {}) => [
+    ...projectCaseHistory(raw, { customerId, excludeId, botId: client.user.id, isStaff: isStaffMessage }),
+    ...sharedSourceHints(raw, { customerId, botId: client.user.id, isStaff: isStaffMessage, excludeId }),
+  ];
+  const customerId = String(currentMessage.author.id);
+  const excludeId = currentMessage.id;
+  if (learning().contextEnabled && learning().supports(channel) && String(channel.ownerId) === customerId) {
+    return clipThreadHistory(await learning().history(channel, excludeId, live, customerId, project));
+  }
+  return clipThreadHistory(project(live.reverse(), { customerId, excludeId }));
 }
 
 async function searchKnowledge(question, guildId) {
@@ -745,18 +746,19 @@ async function answerMessageImpl(message, { directHistory = [] } = {}) {
   try {
     const useThreadMetadata =
       isHelpThread(channel) || isTrustedHandoffThread(channel) || isTestChannel(channel);
-    const routeSource = [useThreadMetadata && channel.isThread?.() ? channel.name : '', question]
+    const ownsPost = String(channel.ownerId || '') === String(message.author.id);
+    const routeSource = [useThreadMetadata && channel.isThread?.() && ownsPost ? channel.name : '', question]
       .filter(Boolean)
       .join('\n');
     let contextHistory = directHistory;
-    let prior = contextHistory.map((entry) => entry.content).join('\n');
+    let prior = customerHistory(contextHistory).map((entry) => entry.content).join('\n');
     if (
       channel.isThread?.() &&
       (isHelpThread(channel) || isTrustedHandoffThread(channel) || isTestChannel(channel))
     ) {
       try {
-        contextHistory = await getHistory(channel, message.id, message.author.id);
-        prior = splitHistory(contextHistory).current.map((entry) => entry.content).join('\n');
+        contextHistory = await getHistory(channel, message);
+        prior = customerHistory(splitHistory(contextHistory).current).map((entry) => entry.content).join('\n');
       } catch (err) {
         console.error('[Bot] thread context failed:', err.message);
       }
@@ -908,8 +910,9 @@ async function answerMessageImpl(message, { directHistory = [] } = {}) {
       const docsSources=(urls,items=[])=>{onSources(urls);docsCatalog=items;};
       const codeSources=(urls,items=[])=>{onSources(urls);codeCatalog=items;};
       const [docsText, officialCodeText, feedbackText, releaseText] = await Promise.all([
-        relevantDocs(sourceQuestion, { queries: searchPlan.queries, subQuestions: searchPlan.subQuestions, onSources:docsSources }),
-        route.area === 'shop' ? '' : github.searchOfficialCode(sourceQuestion, { queries: searchPlan.queries, onSources:codeSources }),
+        relevantDocs(sourceQuestion, { queries: searchPlan.queries, subQuestions: searchPlan.subQuestions,
+          sourceHints: splitHistory(threadHistory).sources.map(row => row.content), onSources: docsSources }),
+        route.area === 'shop' ? '' : github.searchOfficialCode(sourceQuestion, { queries: searchPlan.queries, onSources: codeSources }),
         router.isTechLane(route) || route.lane === 'unknown'
           ? relevantFeedback(sourceQuestion, { queries: searchPlan.queries })
           : '',
@@ -1219,7 +1222,8 @@ async function answerMessageImpl(message, { directHistory = [] } = {}) {
       if (dbReady && !supportCase.escalationId) {
         supportCase = await supportCases.linkHandoff(supportCase.id, { escalationId: await db.createEscalation(channel.id) });
       }
-      const deliveredCase = ['delivered', 'accepted'].includes(supportCase.status);
+      const caseDelivered = () => ['delivered', 'accepted'].includes(handoffState({ supportCase, customerId: message.author.id }));
+      const deliveredCase = caseDelivered();
       if(deliveredCase) answerTrace.delivery('staff','previously_delivered');
       console.log(`[Bot] Escalating channel=${channel.id} area=${triaged.area} signals=${escalationSignals.join(',')}`);
       const techLane = router.isTechLane({ lane: triaged.lane, area: triaged.area });
@@ -1247,9 +1251,12 @@ async function answerMessageImpl(message, { directHistory = [] } = {}) {
           try {
             await assertCurrentOwnership();
             answerTrace.delivery('reply','attempted');
+            const reuseHandoffCopyContext = { ...publicPrivacy, privateIntakeNeeded,
+              supportCase, customerId: message.author.id, language: replyLanguage,
+              pinged: true, conversation: true, replyInThread: true, footers: localizedFooters };
             await existing.send({
-              content: rewriteUserMentions(fitPublicReply(publicReplyPrivacy(escalateReply(cleanAnswer, { ...publicPrivacy, privateIntakeNeeded,
-                pinged: true, conversation: true, footers: localizedFooters }), { ...publicPrivacy, privateIntakeNeeded, staffDelivered: true })), message),
+              content: rewriteUserMentions(fitPublicReply(publicReplyPrivacy(escalateReply(cleanAnswer, reuseHandoffCopyContext),
+                { ...publicPrivacy, privateIntakeNeeded, handoff: reuseHandoffCopyContext, staffDelivered: caseDelivered() })), message),
               allowedMentions: replyMentions(message, { pingAuthor: false, repliedUser: false }),
             });
             answerTrace.delivery('reply','confirmed');
@@ -1292,18 +1299,22 @@ async function answerMessageImpl(message, { directHistory = [] } = {}) {
             labels: triaged.labels,
             dataLossRisk,
           });
-          answerTrace.delivery('staff',handoff.ok?'confirmed':'failed');
           pinged = Boolean(handoff.ok);
           deliveryFailed = !handoff.ok;
           cardHere = handoff.via === 'channel' && Boolean(channel.isThread?.());
           duplicate = Boolean(handoff.duplicate);
           handoffThread = handoff.thread || handoffThread;
           if (handoff.threadId) await supportCases.linkHandoff(supportCase.id, { handoffThreadId: handoff.threadId });
-          if (handoff.ok) await supportCases.markDelivered(supportCase.id, {
-            confirmed: true, destination: handoff.deliveredVia || handoff.via,
-          });
+          if (handoff.ok && !handoff.duplicate) {
+            supportCase = await supportCases.markDelivered(supportCase.id, {
+              confirmed: true, destination: handoff.deliveredVia || handoff.via,
+            }) || await supportCases.getCaseById(supportCase.id) || supportCase;
+          }
+          const confirmedCase = caseDelivered();
+          answerTrace.delivery('staff', !handoff.ok ? 'failed' : !confirmedCase ? 'uncertain'
+            : handoff.duplicate ? 'previously_delivered' : 'confirmed');
           observeSupport(observer => observer.signal(channel, { eventId: `${message.id}-handoff`,
-            kind: handoff.ok ? 'handoff_delivered' : 'delivery_failed', area: triaged.area }, message.author.id));
+            kind: !handoff.ok ? 'delivery_failed' : confirmedCase ? 'handoff_delivered' : 'needs_help', area: triaged.area }, message.author.id));
           if (handoff.thread && handoff.ok) {
             rememberOpenHandoff(channel.id, message.author?.id, handoff.thread);
             await applyThreadName(handoff.thread, nameMeta);
@@ -1315,10 +1326,11 @@ async function answerMessageImpl(message, { directHistory = [] } = {}) {
           );
         } catch (err) {
           if (isLeaseLost(err)) throw err;
-          answerTrace.delivery('staff','failed');
           deliveryFailed = !pinged;
-          if (deliveryFailed) observeSupport(observer => observer.signal(channel, {
-            eventId: `${message.id}-handoff`, kind: 'delivery_failed', area: triaged.area,
+          const confirmedCase = caseDelivered();
+          answerTrace.delivery('staff', deliveryFailed ? 'failed' : confirmedCase ? 'previously_delivered' : 'uncertain');
+          observeSupport(observer => observer.signal(channel, {
+            eventId: `${message.id}-handoff`, kind: deliveryFailed ? 'delivery_failed' : confirmedCase ? 'handoff_delivered' : 'needs_help', area: triaged.area,
           }, message.author.id));
           console.error('[Bot] Handoff failed:', err.message);
         }
@@ -1343,8 +1355,9 @@ async function answerMessageImpl(message, { directHistory = [] } = {}) {
         await postShopTicketCard(handoffThread, triaged);
       }
       const movedToThread = !inHandoff && Boolean(handoffThread?.id);
-      let parentReply = escalateReply(cleanAnswer, {
+      const handoffCopyContext = {
         ...publicPrivacy, privateIntakeNeeded,
+        supportCase, customerId: message.author.id,
         pinged: pinged || deliveredCase,
         duplicate,
         conversation: stayInPost && !handoffFollowup,
@@ -1359,14 +1372,16 @@ async function answerMessageImpl(message, { directHistory = [] } = {}) {
         replyInThread: pinged && Boolean(channel.isThread?.() || handoffThread?.id),
         footers: localizedFooters,
         language: replyLanguage,
-      });
+      };
+      let parentReply = escalateReply(cleanAnswer, handoffCopyContext);
+      const handoffPrivacy = { ...publicPrivacy, privateIntakeNeeded, handoff: handoffCopyContext,
+        staffDelivered: ['delivered', 'accepted'].includes(handoffState(handoffCopyContext)),
+        allowedChannelIds: handoffThread?.id ? [handoffThread.id] : [] };
       if (movedToThread) {
         const threadLink = `<#${handoffThread.id}>`;
-        parentReply = `${clipForDiscord(parentReply, 1900 - threadLink.length - 2)}\n\n${threadLink}`;
+        parentReply = fitPublicReply(publicReplyPrivacy(`${parentReply}\n\n${threadLink}`, handoffPrivacy));
       }
-      await replySafe(message, parentReply, { pingAuthor, privacy: { ...publicPrivacy, privateIntakeNeeded,
-        staffDelivered: (pinged || deliveredCase) && !deliveryFailed,
-        allowedChannelIds: handoffThread?.id ? [handoffThread.id] : [] } });
+      await replySafe(message, parentReply, { pingAuthor, privacy: handoffPrivacy });
       didReply = true;
       answered = true;
     } else {

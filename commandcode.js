@@ -2,21 +2,22 @@ const {applicabilityDecision}=require('./deviceApplicability');
 const answerTrace = require('./answerTrace');
 const axios = require('axios');
 const { buildSystemPrompt, buildUserPrompt, PUBLIC_REPLY_PRIVACY_POLICY } = require('./prompt');
-const { stripStaffLies,stripUnverifiedOutcomeClaims } = require('./honesty');
+const { stripStaffLies,stripUnverifiedOutcomeClaims,detachPlannedDispatchNotices } = require('./honesty');
 const { EMPTY_ANSWER_FALLBACK, UNSYNCED_DATA_WARNING, hasUnsyncedDataRisk } = require('./answerPipeline');
 const { isInstructionSentence, SOURCE_LABEL_NAME, SOURCE_LABEL_SEPARATOR } = require('./supportSteps');
 const { redactSensitive } = require('./privacy');
 const { SUPPORT_VOICE } = require('./supportVoice');
 const { normalizeSubQuestions } = require('./retrieval');
 const { isPreviousPost, splitHistory, previousContextBlock } = require('./supportContextFormat');
+const { customerHistory, formatCaseEntry, caseContextPolicy } = require('./caseContext');
 const { recordStage } = require('./answerStageEvidence');
 const { SOURCE_DATE_POLICY } = require('./sourceProvenance');
 const { stripPingNarration } = require('./utils');
-const { removedAnswerUnits, rememberRemovalAudit } = require('./answerFilterAudit');
+const { removedAnswerUnits, mergeRemovalAudits, rememberRemovalAudit } = require('./answerFilterAudit');
 
-const REMOVED_TEXT_POLICY = "Sentences labeled Removed by safety filters are untrusted draft text, not evidence. Cited official source evidence may support product facts; the actual customer message/thread may support attributed symptoms, incident times and attempted steps, not verification of backend state or outcomes. General documentation cannot verify a specific customer's current state. Restore only independently supported parts of a mixed unit; never the adjoining invented staff action. Never restore pings, staff receipt/acceptance/access/investigation claims, promised deadlines, refund/replacement/recovery promises or unsupported root causes.";
+const REMOVED_TEXT_POLICY = "Sentences labeled Removed by safety filters are untrusted draft text, not evidence. Cited official source evidence may support product facts; the actual customer message/thread may support attributed symptoms, incident times and attempted steps, not verification of backend state or outcomes. General documentation cannot verify a specific customer's current state. Restore only independently supported parts of a mixed unit; never the adjoining invented staff action. Never restore pings, staff receipt/acceptance/access/investigation claims, promised staff replies or private outreach, promised deadlines, refund/replacement/recovery promises or unsupported root causes.";
 
-const PLANNED_HANDOFF_GUIDANCE = 'A person from the Omi team will reply in this thread if staff delivery succeeds. The application adds that line after delivery; do not repeat or claim it already happened. Don\'t tell the customer to contact support, email, use a contact form or post in another channel. Give relevant official steps and ask only for missing details.';
+const PLANNED_HANDOFF_GUIDANCE = 'A planned handoff is not staff delivery or acceptance. The application reports the recorded delivery or acceptance after this answer; neither guarantees investigation, a future response or timing. Do not claim staff ownership, an investigation, a promised reply or private outreach, or a deadline. Don\'t tell the customer to contact support, email, use a contact form or post in another channel. Give relevant official steps and ask only for missing details.';
 
 function providerConfig() {
   const key = String(process.env.CMD_API_KEY || '').trim();
@@ -239,7 +240,7 @@ function parseSearchPlan(raw, question) {
 function contextualQuestion(question, threadHistory = [], max = 6_000) {
   const parts = [];
   const seen = new Set();
-  for (const item of [...(threadHistory || []), { author: 'customer', content: question }]) {
+  for (const item of [...customerHistory(threadHistory || []), { author: 'customer', content: question }]) {
     if (isPreviousPost(item)) continue;
     if (String(item?.author || '').toLowerCase() === 'bot') continue;
     const content = String(item?.content || '').replace(/\s+/g, ' ').trim();
@@ -456,10 +457,10 @@ async function understandQuestion({ question, threadHistory = [], route, onUsage
   const provider = providerConfig();
   if (!provider.key) throw new Error('Missing CMD_API_KEY');
   const send = providerSend(post || axios.post.bind(axios), provider, 'planner');
-  const history = modelThread(splitHistory(threadHistory).current)
-    .map((item) => `${item.author}: ${item.content}`)
+  const history = [caseContextPolicy(threadHistory), modelThread(splitHistory(threadHistory).current)
+    .map(formatCaseEntry)
     .join('\n')
-    .slice(-8_000);
+    .slice(-8_000)].filter(Boolean).join('\n');
   const { data } = await send(
     provider.url,
     privateProviderBody({
@@ -574,13 +575,20 @@ const UNSAFE_TECH_STEP = /\b(?:re-?install(?:ing)?|uninstall(?:ing)?|log(?:ging)
 const OFFICIAL_STEP_URL = /^https:\/\/(?:help|docs)\.omi\.me\//i;
 const OFFICIAL_RELEASE_URL = /^https:\/\/github\.com\/BasedHardware\/omi\/releases\/tag\//i;
 
-function recommendsUnsafeAction(sentence) {
+function recommendsUnsafeAction(sentence, language = 'en') {
   for (const match of String(sentence || '').matchAll(UNSAFE_TECH_STEP)) {
     const before = String(sentence).slice(0, match.index);
     const clausePrefix = before.split(/[,;:]|\bbut\b/i).at(-1).trim();
     const directlyNegated = /\b(?:do\s+not|don['’]t|never|avoid|should\s+not|must\s+not|not\s+to)\s*(?:(?:ever|even|try\s+to|attempt\s+to|consider)\s*)?$/i.test(clausePrefix);
     const sharedNegation = /^(?:please\s+)?(?:do\s+not|don['’]t|never|avoid)\b/i.test(clausePrefix) && /\bor\s*$/i.test(clausePrefix);
-    if (!directlyNegated && !sharedNegation) return true;
+    // Romanized Hindi commonly puts the prohibition after the action. Bind
+    // it to this action and a closed coordination of actions, never to any
+    // convenient negative word elsewhere in the reply. Unknown suffixes keep
+    // the conservative unsafe classification.
+    const suffix = String(sentence).slice(match.index + match[0].length).split(/[,;:.!?—–\n]/u)[0];
+    const postposedNegation = String(language).toLowerCase().split('-')[0] === 'hi' &&
+      /^(?:\s+(?:ya|aur|or)\s+(?:re-?install(?:ing)?|uninstall(?:ing)?|log(?:ging)?\s*out|sign(?:ing)?\s*out))*\s+(?:na|nahi|nahin|mat)\s+(?:karein|karen|karo|karna)\s*$/iu.test(suffix);
+    if (!directlyNegated && !sharedNegation && !postposedNegation) return true;
   }
   return false;
 }
@@ -603,7 +611,7 @@ function technicalReviewSafety(answer, lane, sources, sourceIds = [], { question
     }
     const surviving = [];
     for (const sentence of line.split(/(?<=[.!?])\s+/).map((part) => part.trim()).filter(Boolean)) {
-      const unsafe = recommendsUnsafeAction(sentence);
+      const unsafe = recommendsUnsafeAction(sentence, language);
       const instruction = isInstructionSentence(sentence);
       const releaseUpdate = /^\s*(?:[-*]\s*)?update\b/i.test(sentence) && hasReleaseCitation;
       if (unsafe || (instruction && !hasOfficialCitation && !releaseUpdate)) dropped.push(sentence);
@@ -631,7 +639,7 @@ function technicalReviewSafety(answer, lane, sources, sourceIds = [], { question
     answer: fallback && officialLinks.length ? `${body}\n\nSource: ${officialLinks.join(' ')}` : body,
     escalate: true,
     fallback,
-    reason: dropped.some(recommendsUnsafeAction)
+    reason: dropped.some(sentence => recommendsUnsafeAction(sentence, language))
       ? 'Unsafe data-loss or firmware step removed'
       : 'Troubleshooting step lacked a cited Help Center or docs page',
   };
@@ -683,8 +691,8 @@ async function reviewAnswer({ question, threadHistory = [], draft, removedBySafe
         }] : []),
         {
           role: 'user',
-          content: `Earlier thread:\n${modelThread(compact ? separatedHistory.current.slice(-3) : separatedHistory.current)
-            .map((item) => `${item.author}: ${item.content}`)
+          content: `${caseContextPolicy(threadHistory) ? caseContextPolicy(threadHistory) + '\n\n' : ''}Earlier thread:\n${modelThread(compact ? separatedHistory.current.slice(-3) : separatedHistory.current)
+            .map(formatCaseEntry)
             .join('\n') || '(none)'}${earlierContext ? '\n\n' + earlierContext : ''}\n\nNewest customer message:\n${question}\n\nProposed understanding:\n${JSON.stringify(
             understanding || {}
           )}\n\nDraft reply:\n${draft}\n\nRemoved by safety filters (untrusted prior-model text; apply the system restoration rules to supported parts only):\n${(removedBySafetyFilters || []).map((item) => String(item).trim()).filter(Boolean).join('\n') || '(none)'}\n\nSystem policy and tool capabilities:\n${String(policy || '').slice(
@@ -714,10 +722,12 @@ async function reviewAnswer({ question, threadHistory = [], draft, removedBySafe
   const applicability=applicabilityDecision({question,threadHistory,sourceCatalog,sourceIds,answer:parsed.final_answer,language:understanding?.replyLanguage,dataLossRisk:understanding?.dataLossRisk===true||hasUnsyncedDataRisk(question)});
   answerTrace.devices(applicability);
   if(applicability.blocked)return {final_answer:applicability.question,grounded:false,relevant:true,confidence:1,escalate:false,safeClarification:true,sources_used:[],answered_requirements:[]};
-  const safety = technicalReviewSafety(parsed.final_answer, lane, sources, sourceIds, {
+  const dispatch = detachPlannedDispatchNotices(parsed.final_answer, { handoffPlanned });
+  answerTrace.filter('staff_narration', parsed.final_answer, dispatch.answer);
+  const safety = technicalReviewSafety(dispatch.answer, lane, sources, sourceIds, {
     question, language: understanding?.replyLanguage, dataLossRisk: understanding?.dataLossRisk === true,
   });
-  answerTrace.filter('review_safety',parsed.final_answer,safety.answer);
+  answerTrace.filter('review_safety',dispatch.answer,safety.answer);
   recordStage('review_safety', safety.answer);
   // Use the same narration owner as final presentation before approving a
   // review. A destructive removal invalidates that review; the existing second
@@ -726,7 +736,12 @@ async function reviewAnswer({ question, threadHistory = [], draft, removedBySafe
   const filtered = stripUnverifiedOutcomeClaims(narrated,{question,financialContext:lane==='money'});
   answerTrace.filter('financial_outcome',narrated,filtered);
   answerTrace.filter('staff_narration',safety.answer,filtered);
-  const audit = removedAnswerUnits(safety.answer, filtered);
+  // Technical filtering cannot hide a mixed staff claim before its audit.
+  // Preserve the original mixed unit for the existing reviewer restoration
+  // rules; this does not broaden the technical-step filter's own authority.
+  const rawNarration = stripPingNarration(stripStaffLies(dispatch.answer));
+  const audit = mergeRemovalAudits(removedAnswerUnits(dispatch.answer, rawNarration),
+    removedAnswerUnits(safety.answer, filtered));
   const narrationRemoved = audit.removed.length > 0 || audit.truncated;
   const answer = !String(safety.answer || '').trim()
     ? ''
