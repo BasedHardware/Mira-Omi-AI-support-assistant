@@ -185,3 +185,66 @@ test('device ownership follows the current customer after Discord identity proje
  assert.equal(followUp([{ ...scoped[0], caseContext: 'other_customer' }]), '');
  assert.equal(followUp([{ author: 'customer', content: 'I use an Omi necklace.' }]), '');
 });
+
+const ownedMini = [{ caseContext: 'current_customer', role: 'customer', content: 'I use a FieldBadge Mini.' }];
+function reviewDevice(question, threadHistory = ownedMini) {
+ const { text, catalog } = evidence();
+ const draft = 'Disable background restrictions.';
+ return reviewAnswer({ question, threadHistory, draft, lane: 'tech', sources: text, sourceCatalog: catalog,
+  understanding: { replyLanguage: 'en' },
+  post: async () => ({ data: { choices: [{ message: { content: JSON.stringify({
+   final_answer: draft, sources_used: ['S1'], grounded: true, relevant: true, confidence: 1,
+  }) } }] } }),
+ });
+}
+
+test('a completed transfer or switch retires stale guidance even when the new model is absent from the catalog', async () => {
+ const failures = [];
+ for (const question of [
+  'I switched to a different recorder.', 'I switched to another device.', 'I have switched to a RiverBand Pro.',
+  'I sold my FieldBadge Mini last week.', 'I returned the FieldBadge Mini.', 'I have sent my recorder back.',
+  'I returned it last week.', 'I traded in my old pendant.', 'I now use a RiverBand Pro.',
+  'I use a RiverBand Pro.', 'I now use a riverband pro.', 'I have a RiverBand Pro.',
+  'Actually, I sold my FieldBadge Mini.', 'My FieldBadge Mini broke so I switched to a new recorder.', 'I am now using a new wearable.', 'My FieldBadge Mini broke. I switched to a RiverBand Pro.',
+  'I use a FieldBadge Mini but I sold it yesterday.', 'I replaced my old recorder with a different one.',
+ ]) {
+  const result = await reviewDevice(question);
+  if (result.grounded || !result.safeClarification || result.final_answer !== 'Which device are you using?') failures.push(question);
+ }
+ assert.deepEqual(failures, []);
+});
+
+test('restricted model names require the complete model, including an unlisted version or suffix', async () => {
+ const failures = [];
+ for (const question of [
+  'I use a FieldBadge Mini Pro.', 'My FieldBadge Mini Pro does not connect.', 'I use a FieldBadge Mini 2.',
+  'I use a FieldBadge Mini XL.', 'My FieldBadge Mini+ flashes.', 'I have a FieldBadge Mini-Max.',
+  'Device: FieldBadge Mini lite', 'My FieldBadge Mini gen 3 stopped pairing.', 'FieldBadge Mini Pro',
+ ]) {
+  for (const history of [[], ownedMini]) {
+   const result = await reviewDevice(question, history);
+   if (result.grounded || !result.safeClarification) failures.push([question, history.length]);
+  }
+ }
+ assert.deepEqual(failures, []);
+ assert.equal(ownedDevice('My FieldBadge Mini Pro flashes.', [], ['FieldBadge Mini', 'FieldBadge Mini Pro']), 'fieldbadge mini pro');
+ assert.equal(ownedDevice('I use an Omi DevKit 2.', [], ['Omi DevKit']), 'omi devkit 2');
+});
+
+test('changing phones or apps does not change the recorder and a later exact model can restore identity', async () => {
+ for (const question of [
+  'I returned to this thread.', 'I switched to offline mode.', 'I use my recorder daily.',
+  'I switched to a new phone.', 'I changed apps.', 'I now use an iPhone 16.', 'I switched to the Android app.',
+  'I now use a different app.', 'I returned my phone.', 'I sold my old iPhone.', 'I switched to a Pixel 9.',
+  'I switched to another phone but my FieldBadge Mini still disconnects.', 'I returned the FieldBadge Mini. I now use a FieldBadge Mini.',
+  'I did not sell my FieldBadge Mini.', 'I am thinking about returning my FieldBadge Mini.', 'My FieldBadge Mini stopped uploading.',
+  'I use a FieldBadge Mini with Android.', '> I returned my FieldBadge Mini.\nIt still disconnects.',
+ ]) assert.equal((await reviewDevice(question)).grounded, true, question);
+ const switchMessage = { ...ownedMini[0], content: 'I have switched to a different recorder.' };
+ assert.equal((await reviewDevice('It still blinks.', [...ownedMini, switchMessage])).safeClarification, true);
+ assert.equal((await reviewDevice('FieldBadge Mini', [...ownedMini, switchMessage])).grounded, true);
+ assert.equal((await reviewDevice('I switched to a FieldBadge Mini.', [])).grounded, true);
+ assert.equal((await reviewDevice('I switched to the FieldBadge Mini app.', [])).safeClarification, true);
+ assert.equal((await reviewDevice('I switched to the FieldBadge Mini app.')).grounded, true);
+ assert.equal((await reviewDevice('It still blinks.', [...ownedMini, { ...switchMessage, role: 'staff' }])).grounded, true);
+});

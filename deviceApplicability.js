@@ -92,6 +92,38 @@ const DEVICE_CHANGE=/(?:\bI(?: am|['’]m)? (?:now )?(?:using|use|have) (?:a |an
 function unavailableOwnership(tail) {
  return /\b(?:has not (?:arrived|been delivered)|hasn['’]t (?:arrived|been delivered)|(?:not|never) (?:arrived|delivered|mine)|(?:not|isn['’]t) my (?:device|recorder)|no longer (?:mine|my device)|(?:was|has been) (?:sold|returned)|(?:is |still )?on order|not yet (?:arrived|delivered)|(?:when|if) it arrives|(?:will|would|might|may|could|should) (?:arrive|be delivered|be mine|belong to me))\b/iu.test(tail);
 }
+// A new target can be absent from every retrieved publisher page. Look at
+// the customer’s action and its object before resolving any catalog aliases.
+function changesRecorder(sentence) {
+ const action = sentence.match(/^I(?:['’]ve| have| am|['’]m)?\s+(?:(?:now|just|recently|already|currently)\s+)*(sold|returned|traded in|gave away|sent back|sent|replaced|switched to|changed to|moved to|upgraded to|use|using|have|own)\s+(.+)$/iu);
+ if (!action) return false;
+ const verb = action[1].toLowerCase();
+ const object = action[2].replace(/^(?:(?:an?|the|my|our|new|another|old|different|current|other)\s+)+/iu, '');
+ if (verb === 'sent' && !/\bback\b/iu.test(object)) return false;
+ if (verb === 'returned' && /^to\b/iu.test(object)) return false;
+ // A host, platform, accessory or software change does not attest a different recorder.
+ if (/^(?:[\p{L}\p{N}-]+\s+){0,3}(?:phones?|smartphones?|apps?|application|browser|mode|computer|laptop|tablet|charger|cable|account|firmware|software|network|settings?)\b/iu.test(object) ||
+     /^(?:iPhone|iPad|iOS|Android|macOS|MacBook|Mac|Windows|Pixel|Samsung Galaxy|Bluetooth|Wi-?Fi)\b/iu.test(object)) return false;
+ if (/^(?:use|using|have|own)$/.test(verb)) {
+  // A bare generic mention such as "I use my recorder every day" is not a switch.
+  if (/^(?:device|recorder|pendant|necklace|wearable)\b/iu.test(object)) {
+   return /\b(?:new|different|another|other)\b/iu.test(action[2]);
+  }
+  return /^(?:[\p{Lu}\d][\p{L}\p{N}.+-]*\s+[\p{Lu}\d]|\p{Lu}\p{Ll}+\p{Lu})/u.test(object) ||
+   /\b(?:now|currently)\s+(?:use|using|have|own)\s+(?:an?|the)\s+/iu.test(sentence);
+ }
+ return true;
+}
+
+// A letter boundary alone cannot distinguish a base model from an edition,
+// revision or numbered successor. Keep ordinary diagnostic predicates intact.
+function hasModelContinuation(tail) {
+ if (/^(?:[+_/-]|[.](?=\d))/u.test(tail)) return true;
+ if (!/^\s/u.test(tail)) return false;
+ const next = tail.trimStart();
+ return /^(?:\d|[+_/]|[\p{Lu}][\p{L}\p{N}]*\b)/u.test(next) ||
+  /^(?:pro|max|mini|plus|ultra|lite|air|se|xl|edition|gen(?:eration)?|mk|[vx]\d+)\b/iu.test(next);
+}
 function ownedDevice(question,history=[],products=[]) {
  // projectCaseHistory binds live Discord IDs to roles before history is clipped.
  // Staff, bot, shared evidence, and previous-post context never attest ownership.
@@ -103,33 +135,40 @@ function ownedDevice(question,history=[],products=[]) {
  let known='';
  for(const raw of messages) {
   const text=currentDeviceProse(raw);
-  if(DEVICE_CHANGE.test(text)){known='';continue;}
   const mentioned=[...new Set(names.filter(p=>new RegExp('(?<![\\p{L}\\p{N}])'+escaped(p)+'(?![\\p{L}\\p{N}])','iu').test(text)).map(name))];
   const specific=mentioned.filter(p=>!mentioned.some(other=>other!==p && other.startsWith(p+' ')));
   if(specific.length>1){known='multiple';continue;}
-  if(!specific.length)continue;
   // Identify the subject of a current possession/use statement independently
   // of its diagnostic predicate. An unfamiliar symptom cannot erase a known
   // device; ownership negation, future delivery and target changes still can.
   const target=specific[0],aliases=names.filter(p=>name(p)===target);
   let event=false;
-  const units=text.split(/\n+|(?<=[.!?])\s+|(?:[,;]\s*|\s+(?:and|but|mais|et|aber|und|pero|y)\s+)(?=(?:I\b|Je\b|Ich\b|Yo\b))/iu).map(v=>v.trim()).filter(Boolean);
+  const units=text.split(/\n+|(?<=[.!?])\s+|(?:[,;]\s*|\s+(?:and|but|so|then|mais|et|aber|und|pero|y)\s+)(?=(?:I\b|Je\b|Ich\b|Yo\b))/iu).map(v=>v.trim()).filter(Boolean);
   for(const sentence of units) {
+   if(DEVICE_CHANGE.test(sentence)){known='';event=true;continue;}
+   if(changesRecorder(sentence)){known='';event=true;}
    for(const alias of aliases) {
     const p=escaped(alias),article='(?:an?\\s+|the\\s+)?';
+    const reference = new RegExp('(?<![\\p{L}\\p{N}])'+p+'(?![\\p{L}\\p{N}])','iu').exec(sentence);
+    if(!reference)continue;
+    const afterModel = sentence.slice(reference.index + reference[0].length);
+    if(/^\s+(?:apps?|application|charger|cable|case)\b/iu.test(afterModel))continue;
+    if(hasModelContinuation(afterModel)){
+     known='';event=true;continue;
+    }
     if(new RegExp('^'+p+'[.!]?$','iu').test(sentence)&&units.length===1){known=target;event=true;continue;}
     // Negation binds to the ownership/use predicate. "Not able to use" and
     // "don't know how to use" concern a problem, not a withdrawn target.
     const denied=new RegExp("^(?:I(?: am|['’]m)?\\s+(?:(?:do\\s+not|don['’]t|not|no\\s+longer|never)\\s+(?:use|using|have|own)|(?:stopped|quit)\\s+using)\\s+"+article+"|Je\\s+n['’](?:ai|utilise)\\s+(?:pas|plus)\\s+(?:de\\s+|un\\s+|une\\s+)?|Ich\\s+(?:habe|benutze|nutze)\\s+(?:kein(?:en)?|nicht(?:\\s+mehr)?)\\s+|(?:Yo\\s+)?(?:no|ya\\s+no)\\s+(?:tengo|uso|utilizo)\\s+(?:un\\s+|una\\s+)?)"+p+'(?![\\p{L}\\p{N}])','iu');
     if(denied.test(sentence)){known='';event=true;continue;}
-    const subject=new RegExp('^(?:Device:\\s*|I\\s+(?:(?:now|currently)\\s+)?(?:use|have|own)\\s+'+article+"|I(?: am|['’]m)\\s+(?:(?:now|currently)\\s+)?using\\s+"+article+"|(?:my|mon|ma|mein|meine|mi)\\s+|J[’'](?:ai|utilise)\\s+(?:un\\s+|une\\s+)?|Ich\\s+(?:habe|benutze|nutze)\\s+(?:ein(?:en)?\\s+)?|(?:Tengo|Uso|Utilizo)\\s+(?:un\\s+|una\\s+)?)"+p+'(?![\\p{L}\\p{N}])(?<tail>.*)$','iu');
+    const subject=new RegExp('^(?:Device:\\s*|I\\s+(?:(?:now|currently)\\s+)?(?:use|have|own|switched to|changed to|upgraded to)\\s+'+article+"|I(?: am|['’]m)\\s+(?:(?:now|currently)\\s+)?using\\s+"+article+"|(?:my|mon|ma|mein|meine|mi)\\s+|J[’'](?:ai|utilise)\\s+(?:un\\s+|une\\s+)?|Ich\\s+(?:habe|benutze|nutze)\\s+(?:ein(?:en)?\\s+)?|(?:Tengo|Uso|Utilizo)\\s+(?:un\\s+|una\\s+)?)"+p+'(?![\\p{L}\\p{N}])(?<tail>.*)$','iu');
     const match=subject.exec(sentence);
     if(match){const tail=match.groups.tail.trim();const postposedNegation=/^Ich\s+(?:habe|benutze|nutze)\b/iu.test(sentence)&&/^nicht(?:\s+mehr)?(?:\s|[.!?]|$)/iu.test(tail);known=postposedNegation||unavailableOwnership(tail)?'':target;event=true;}
    }
   }
   // Neutral references can retain an already stated target. Chronological
   // denial/unavailable events above always win over an earlier positive one.
-  if(!event && known!==target)known='';
+  if(target && !event && known!==target)known='';
  }
  return known;
 }

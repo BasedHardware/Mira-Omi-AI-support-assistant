@@ -31,7 +31,8 @@ Second review repairs: current ownership excludes multiple owned devices, undeli
 ## December 13 integration checklist
 
 - [x] Bind device ownership to the current customer's messages after the history changes on main at `8f3f7b7`. Ignore previous posts, other customers, staff and assistant turns even after clipping.
-- [x] Verify all 1,378 local tests, eight no-model checks, six fictional acceptance probes with typed publisher scope and the isolated PostgreSQL rehearsal. No provider requests were made.
+- [x] Reject stale model guidance after a completed sale, return, trade or recorder switch. Preserve host phone and app changes. Require the exact model when another edition or generation is named. Validate these controls against the review path with fictional messages and an injected approving response.
+- [x] Verify all 1,381 local tests, eight no-model checks, six fictional acceptance probes with typed publisher scope and the isolated PostgreSQL rehearsal. No provider requests were made.
 - [ ] Check hosted Node 20, Node 24 and PostgreSQL jobs for the final commit.
 - [ ] Repeat independent review and the separately approved generated-answer comparison against current main. The deterministic probes do not measure real model quality.
 - [ ] Review and authorize release separately before deployment or Discord checks.
