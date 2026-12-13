@@ -114,11 +114,9 @@ function ownedDevice(question,history=[],products=[]) {
    for(const alias of aliases) {
     const p=escaped(alias),article='(?:an?\\s+|the\\s+)?';
     if(new RegExp('^'+p+'[.!]?$','iu').test(sentence)&&units.length===1){known=target;event=true;continue;}
-    const at=sentence.search(new RegExp(p,'iu'));if(at<0)continue;
-    const before=sentence.slice(0,at);
-    const negativeUse=/^I\b/iu.test(before)&&/\b(?:not|no longer|never)\b|\bdon['’]t\b/iu.test(before)&&/\b(?:use|using|have|own)\b/iu.test(before);
-    if(negativeUse){known='';event=true;continue;}
-    const denied=new RegExp("^(?:I\\s+(?:(?:do\\s+not|don['’]t|no\\s+longer|never)\\s+(?:use|have|own)|(?:stopped|quit)\\s+using)\\s+"+article+"|Je\\s+n['’](?:ai|utilise)\\s+(?:pas|plus)\\s+(?:de\\s+|un\\s+|une\\s+)?|Ich\\s+(?:habe|benutze|nutze)\\s+(?:kein(?:en)?|nicht(?:\\s+mehr)?)\\s+|(?:Yo\\s+)?(?:no|ya\\s+no)\\s+(?:tengo|uso|utilizo)\\s+(?:un\\s+|una\\s+)?)"+p+'(?![\\p{L}\\p{N}])','iu');
+    // Negation binds to the ownership/use predicate. "Not able to use" and
+    // "don't know how to use" concern a problem, not a withdrawn target.
+    const denied=new RegExp("^(?:I(?: am|['’]m)?\\s+(?:(?:do\\s+not|don['’]t|not|no\\s+longer|never)\\s+(?:use|using|have|own)|(?:stopped|quit)\\s+using)\\s+"+article+"|Je\\s+n['’](?:ai|utilise)\\s+(?:pas|plus)\\s+(?:de\\s+|un\\s+|une\\s+)?|Ich\\s+(?:habe|benutze|nutze)\\s+(?:kein(?:en)?|nicht(?:\\s+mehr)?)\\s+|(?:Yo\\s+)?(?:no|ya\\s+no)\\s+(?:tengo|uso|utilizo)\\s+(?:un\\s+|una\\s+)?)"+p+'(?![\\p{L}\\p{N}])','iu');
     if(denied.test(sentence)){known='';event=true;continue;}
     const subject=new RegExp('^(?:Device:\\s*|I\\s+(?:(?:now|currently)\\s+)?(?:use|have|own)\\s+'+article+"|I(?: am|['’]m)\\s+(?:(?:now|currently)\\s+)?using\\s+"+article+"|(?:my|mon|ma|mein|meine|mi)\\s+|J[’'](?:ai|utilise)\\s+(?:un\\s+|une\\s+)?|Ich\\s+(?:habe|benutze|nutze)\\s+(?:ein(?:en)?\\s+)?|(?:Tengo|Uso|Utilizo)\\s+(?:un\\s+|una\\s+)?)"+p+'(?![\\p{L}\\p{N}])(?<tail>.*)$','iu');
     const match=subject.exec(sentence);

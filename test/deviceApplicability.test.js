@@ -125,6 +125,8 @@ test('current-device projection keeps diagnostic subjects independent of symptom
  assert.equal(ownedDevice('My FieldBadge Mini still drops the connection.',[{customerOwned:true,content:'I use a FieldBadge Mini.'}],products),'fieldbadge mini');
  assert.equal(ownedDevice('I use a FieldBadge Mini. FieldBadge Mini still disconnects.',[],products),'fieldbadge mini');
  assert.equal(ownedDevice('FieldBadge Mini',[],products),'fieldbadge mini');
+ for(const question of ['I don’t know how to use my FieldBadge Mini.','I am not able to use my FieldBadge Mini after the update.'])
+  assert.equal(ownedDevice(question,[{customerOwned:true,content:'I use a FieldBadge Mini.'}],products),'fieldbadge mini');
 });
 
 test('latest owner corrections retire stale identity; nonassertive sections cannot supply identity',async()=>{
