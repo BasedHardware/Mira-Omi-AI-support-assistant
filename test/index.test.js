@@ -2996,6 +2996,31 @@ test('current technical follow-ups keep old purchase facts without inheriting an
   assert.doesNotMatch(replyText(renewed), /app crash/);
 });
 
+test('a neutral planner cannot turn a wait for help into a completed purchase review', async t => {
+  const staff = enableStaffDelivery(t);
+  const previousKey = process.env.CMD_API_KEY;
+  t.after(() => { process.env.CMD_API_KEY = previousKey; });
+  process.env.CMD_API_KEY = 'synthetic-only';
+  const post = makeChannel({ thread: true, parentId: TEST_CHANNEL, name: 'Annual subscription' });
+  const owner = nextId(); post.ownerId = owner;
+  const raw = [
+    'The Android app keeps crashing after restart. I need a person to help.',
+    'I saw an annual subscription offer while waiting.',
+    'I already bought the subscription because my trial expired.',
+    'I have been waiting for help.',
+  ].map(text => makeMessage(text, { channel: post, authorId: owner }));
+  post.messages.fetch = async () => new Map([...raw].reverse().map(row => [row.id, row]));
+  plannerSupportKind = 'other';
+  modelReply = { final_answer: 'Which Android version is affected by the crash?', confidence: 0.9, escalate: true };
+  const count = modelCalls.length;
+  await handleMessage(raw.at(-1));
+  assert.equal(modelCalls.length, count + 1);
+  assert.equal(modelCalls.at(-1).route.lane, 'tech');
+  assert.match(JSON.stringify(modelCalls.at(-1).threadHistory), /already bought the subscription/);
+  assert.doesNotMatch(replyText(raw.at(-1)), /payment|charge|offer|subscription/i);
+  assert.ok(staff.length >= 1);
+});
+
 test('current financial and privacy requests remain protected in a technical thread', async t => {
   const staff = enableStaffDelivery(t);
   const previousKey = process.env.CMD_API_KEY;

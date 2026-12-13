@@ -103,3 +103,22 @@ test('duration and charge percentage qualify an explicit physical charge without
     assert.equal(router.classify(text + ' Omi charged my card too.').lane, 'money', text);
   }
 });
+
+test('waiting for support follows an outstanding failure past incidental subscription updates', () => {
+  const fault = 'My desktop app still crashes after reinstalling. Can someone help?';
+  const updates = ['I noticed a subscription offer.', 'I already bought a subscription after the trial ended.'];
+  const status = 'I am still waiting for help.';
+  const active = routeForRequest(status, { history: history(fault, ...updates) });
+  assert.equal(active.lane, 'tech');
+  assert.equal(active.escalate, true);
+  assert.equal(active.wantHuman, false);
+  for (const billing of [
+    'Please check this subscription offer.',
+    'I purchased a subscription but it never activated.',
+    'I saw a subscription offer. Am I eligible?',
+    'I bought a subscription and was charged twice.',
+  ]) assert.equal(routeForRequest(status, { history: history(fault, billing, updates[0]) }).lane, 'money', billing);
+  assert.equal(routeForRequest(status, { history: history(...updates) }).lane, 'money');
+  assert.equal(routeForRequest('Can I cancel my subscription?', { history: history(fault, ...updates) }).lane, 'money');
+  assert.equal(routeForRequest(status, { history: history(fault, 'Please delete my account.', ...updates) }).lane, 'privacy');
+});
