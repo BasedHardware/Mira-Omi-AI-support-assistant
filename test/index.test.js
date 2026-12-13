@@ -3005,7 +3005,11 @@ test('current financial and privacy requests remain protected in a technical thr
   const owner = nextId(); post.ownerId = owner;
   const earlier = makeMessage('The Android app crashes.', { channel: post, authorId: owner });
   post.messages.fetch = async () => new Map([[earlier.id, earlier]]);
-  for (const content of ['The battery is charged, but I was charged twice. Please review it.', 'Delete my account, please.']) {
+  for (const content of [
+    'Omi charged my card twice. Can you look into that?',
+    'The battery is charged, but I was charged twice. Please review it.',
+    'Delete my account, please.',
+  ]) {
     const follow = makeMessage(content, { channel: post, authorId: owner });
     await handleMessage(follow);
     assert.equal(modelCalls.length, 0);

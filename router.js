@@ -189,18 +189,30 @@ function any(text, patterns) {
 
 function hasTransactionCharge(text) {
   const s = String(text || '');
-  const physical = [...s.matchAll(/\b(?:battery|device|pendant|necklace|recorder|omi)(?:\s+(?:is|was|has|had|been|being|now|already|still|fully|completely|not|never))*\s+charged\b|\bcharged\s+(?:(?:my|the|a|this|that)\s+)?(?:battery|device|pendant|necklace|recorder|omi)\b/gi)];
-  return [...s.matchAll(/\bcharged\b/gi)].some(charge => !physical.some(predicate => {
-    if (charge.index < predicate.index || charge.index >= predicate.index + predicate[0].length) return false;
-    const after = s.slice(predicate.index + predicate[0].length);
-    // Financial complements disqualify the physical reading. Another charge
-    // elsewhere in the message is checked independently, never masked globally.
-    return !/^\s*(?:[$€£₹]|(?:at\s+)?\d+(?:[.,]\d+)?\s*(?:dollars?|euros?|pounds?|rupees?|usd|eur|gbp|inr)\b|at\s+[$€£₹]|(?:twice|extra|again|for|to|purchase|order|replacement|price|fee|cost)\b)/i.test(after);
-  }));
+  const device = '(?:battery|device|pendant|necklace|recorder|omi)';
+  const subject = new RegExp('\\b' + device + '(?:\\s+(?:is|was|has|had|been|being|now|already|still|fully|completely|not|never))*\\s+$', 'i');
+  const object = new RegExp('^\\s+(?:(?:my|the|a|this|that)\\s+)?' + device + '\\b', 'i');
+  for (const charge of s.matchAll(/\bcharged\b/gi)) {
+    const before = s.slice(0, charge.index);
+    const after = s.slice(charge.index + charge[0].length);
+    // Omi can name either the device or the merchant. A payment recipient,
+    // payment instrument or monetary amount rules out the device reading.
+    if (/\b(?:card|account|bank|paypal)(?:\s+(?:was|has|had|been|being|just|already))*\s+$/i.test(before) ||
+        /\b(?:I|we)(?:\s+(?:just|already|have|had))*\s+(?:was|were|been|being)\s+$/i.test(before)) return true;
+    const target = object.exec(after);
+    if (!subject.test(before) && !target) return true;
+    const tail = after.slice(target?.[0].length ?? 0).trimStart();
+    // A stated duration or charge level is physical. Check subsequent
+    // occurrences separately so a second, financial request stays protected.
+    if (/^(?:for\s+(?:(?:about|over|nearly)\s+)?(?:\d+(?:\.\d+)?|an?|one|two|three|four|five|six|seven|eight|nine|ten|several)\s*(?:minutes?|mins?|hours?|hrs?|days?)\b|to\s+\d+(?:\.\d+)?\s*%)/i.test(tail)) continue;
+    if (/^(?:\p{Sc}|(?:at\s+)?(?:usd|eur|gbp|inr|cad|aud|jpy)\s*\d|(?:at\s+)?\d+(?:[.,]\d+)?\s*(?:dollars?|euros?|pounds?|rupees?|usd|eur|gbp|inr)\b|at\s+\p{Sc}|(?:me|us|my|our|twice|extra|again|for|to|purchase|order|replacement|price|fee|cost)\b)/iu.test(tail)) return true;
+  }
+  return false;
 }
 
 function hasStrongMoney(text) {
-  return any(text, STRONG_MONEY) || hasTransactionCharge(text);
+  return any(text, STRONG_MONEY) || hasTransactionCharge(text) ||
+    (/\b(?:battery|charged)\b/i.test(text) && hasWeakMoney(text));
 }
 
 function hasWeakMoney(text) {

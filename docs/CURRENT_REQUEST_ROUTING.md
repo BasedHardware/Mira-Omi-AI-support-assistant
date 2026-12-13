@@ -17,7 +17,8 @@ Understanding may correct an inherited commercial route to a technical problem w
 - [x] Actual handler covers initial charged-device question, two corrections, a bound staff response and later post-visibility questions. Visibility is sent to understanding, not asserted as a verified deletion or status.
 - [x] Actual handler covers technical/wait follow-ups after a purchase, a renewed explicit commercial request, and current money/privacy requests in a technical thread. Synthetic private staff dispatch remains present.
 - [x] Preserve the existing model-down storage follow-up and phone-battery routing controls. The first full-suite run exposed loss of an anaphoric storage subject; the revised continuation boundary repairs it without weakening the existing test.
-- [x] Final full suite1,368/1,368 and eight no-model checks; maintainer self-review of the routing/prompt/handler diff. Prompt-contract checks preserve the latest-goal boundary but do not prove generated compliance.
+- [x] December 13 regression checks cover the brand acting as a merchant, charges to a card, billing after a physical charging question, charge duration and percentage. The handler dispatches the protected commercial request privately.
+- [x] All 1,370 local tests, eight no-model checks and an isolated PostgreSQL rehearsal passed. Prompt-contract checks preserve the latest goal but cannot establish generated compliance.
 - [ ] Current-head hosted Node 20, Node 24 and PostgreSQL checks.
 - [ ] New, separately approved generated-answer comparison, including real planner stages and protected handoff controls; read every raw stage, final answer and staff reason. Earlier #110/#109 grants are consumed and cannot be reused.
 - [ ] Merge authorization and separate release task after all applicable gates. No deployment is authorized.

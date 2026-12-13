@@ -75,3 +75,31 @@ test('understanding can correct inherited commercial context while explicit curr
     assert.equal(plannerPolicy.routeWithUnderstanding(explicit, { supportKind: 'order_lookup' }, question).lane, explicit.lane, question);
   }
 });
+
+test('merchant and payer language remains protected when a product doubles as the brand name', () => {
+  for (const text of [
+    'Omi charged me $29 this morning.',
+    'Omi charged my card on Friday.',
+    'My device was charged USD 29.',
+    'My card was charged Omi monthly fees.',
+    'The battery is charged, but I also have a payment issue.',
+    'Omi charged us twice but the device is missing.',
+  ]) {
+    const route = router.classify(text);
+    assert.equal(route.lane, 'money', text);
+    assert.equal(route.escalate, true, text);
+    assert.equal(router.isPublicForumSafe(text), false, text);
+  }
+});
+
+test('duration and charge percentage qualify an explicit physical charge without hiding a second payment', () => {
+  for (const text of [
+    'My pendant has been charged for 8 hours but will not turn on.',
+    'My recorder was charged to 100% but stopped pairing.',
+    'I charged my battery for two hours with the cable.',
+    'I just charged my pendant for about 45 minutes.',
+  ]) {
+    assert.notEqual(router.classify(text).lane, 'money', text);
+    assert.equal(router.classify(text + ' Omi charged my card too.').lane, 'money', text);
+  }
+});
