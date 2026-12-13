@@ -316,6 +316,10 @@ Operational logs contain opaque case/request references, stage times, token coun
 
 See [the implementation checklist](IMPLEMENTATION_PLAN.md) for rollout order and acceptance gates.
 
+## October29 draft: CI evidence declaration and adversarial boundaries
+
+[Answer evidence policy](ANSWER_EVIDENCE_GATE.md) is a separate trusted-base metadata workflow with a fixed head-SHA check, current comparison declaration or exact-head/body independently approved exemption. It never runs PR code with its check-publishing token. Required branch enforcement remains a post-review installation step. The existing no-model runner gains original synthetic production-owner probes; the refund-approval probe passes and the unidentified-hardware probe still blocks readiness pending #96. These diagnostics are not a production repair, generated model-robustness proof or grounds to deploy #90.
+
 ## October29 draft: metadata-only answer observation
 
 The [production trace](PRODUCTION_ANSWER_TRACE.md) extends the existing answer/review/presentation/delivery pipeline using request-local metadata. Public publisher catalogs enroll source URLs; arbitrary retrieved or model links cannot become logged identities. The observer has no routing, tool, store, prompt, retry or delivery authority. It remains distinct from evaluation-only HMAC stage evidence and from durable delivery reconciliation. Source origin does not establish product applicability. Release stays held after the rejected #91 smoke; #90 provenance is not an applicability enforcement fix.

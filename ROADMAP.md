@@ -543,6 +543,10 @@ No production settings or credentials change as a side effect of coding. Previou
 
 See [Architecture](docs/ARCHITECTURE.md), [Implementation Checklist](docs/IMPLEMENTATION_PLAN.md), and [Operations Runbook](docs/RUNBOOK.md).
 
+## October29 draft: machine-check evidence and expose adversarial regressions
+
+Prepare a separate evidence-policy PR and wire six fictional deterministic boundary probes into the existing no-model checks. As of December 13 five pass and hardware applicability remains blocked on #96. There is no expected-failure waiver or green accuracy claim. The draft stays blocked for general repairs/current-head verification and reviewed policy installation. Main currently has no branch protection; required head-check enforcement is still uninstalled. No score point, paid run, merge, deploy or optional enablement.
+
 ## October29 draft: explain support answer decisions
 
 Prepare the production metadata trace as one separate PR, with red-before actual-handler tests, privacy/attempt/receipt/filter checks and independent review. It records stages, public catalog sources, claimed reviewer citations, filter codes and delivery status without customer/model text or platform IDs. This is observation only, with omitted-source markers for unknown metadata; broader #83 applicability and #85 operational retention remain open. No implementation/delivery score changes, paid run or deployment.
