@@ -95,22 +95,28 @@ function unavailableOwnership(tail) {
 // A new target can be absent from every retrieved publisher page. Look at
 // the customer’s action and its object before resolving any catalog aliases.
 function changesRecorder(sentence) {
- const action = sentence.match(/^I(?:['’]ve| have| am|['’]m)?\s+(?:(?:now|just|recently|already|currently)\s+)*(sold|returned|traded in|gave away|sent back|sent|replaced|switched to|changed to|moved to|upgraded to|use|using|have|own)\s+(.+)$/iu);
+ const action = sentence.match(/^I(?:['’]ve| have| am|['’]m)?\s+(?:(?:now|just|recently|already|currently)\s+)*((?:used to|no longer|do not|don['’]t|never) (?:own|have|use|using)|(?:quit|stopped) using|sold|returned|traded|gave|sent|replaced|switched|changed|moved to|upgraded|got|received|bought|use|using|have|own)\s+(.+)$/iu);
  if (!action) return false;
- const verb = action[1].toLowerCase();
- const object = action[2].replace(/^(?:(?:an?|the|my|our|new|another|old|different|current|other)\s+)+/iu, '');
- if (verb === 'sent' && !/\bback\b/iu.test(object)) return false;
- if (verb === 'returned' && /^to\b/iu.test(object)) return false;
+ const verb = action[1].toLowerCase(), tail = action[2];
+ if (verb === 'sent' && !/\bback\b/iu.test(tail)) return false;
+ if (verb === 'gave' && !/\b(?:away|to)\b/iu.test(tail)) return false;
+ if (verb === 'returned' && /^to\b/iu.test(tail)) return false;
+ if (verb === 'switched' && /^(?:on|off)\b|^(?:it|(?:the|my) [\p{L}\p{N} -]+) (?:on|off)\b/iu.test(tail)) return false;
+ const object = tail.replace(/^(?:from|to|back to|in|away|back)\s+/iu, '')
+  .replace(/^(?:(?:an?|the|my|our|new|another|old|different|current|other)\s+)+/iu, '');
  // A host, platform, accessory or software change does not attest a different recorder.
- if (/^(?:[\p{L}\p{N}-]+\s+){0,3}(?:phones?|smartphones?|apps?|application|browser|mode|computer|laptop|tablet|charger|cable|account|firmware|software|network|settings?)\b/iu.test(object) ||
+ if (/^(?:[\p{L}\p{N}-]+\s+){0,3}(?:phones?|smartphones?|apps?|application|browser|mode|computer|laptop|tablet|charger|cable|battery|account|firmware|software|network|settings?|password|name)\b/iu.test(object) ||
      /^(?:iPhone|iPad|iOS|Android|macOS|MacBook|Mac|Windows|Pixel|Samsung Galaxy|Bluetooth|Wi-?Fi)\b/iu.test(object)) return false;
+ const generic = /^(?:devices?|recorders?|pendants?|necklaces?|wearables?|brands?|models?|units?)\b/iu.test(object);
+ const named = /^(?:[\p{Lu}\d][\p{L}\p{N}.+-]*\s+[\p{Lu}\d]|\p{Lu}\p{Ll}+\p{Lu})/u.test(object);
  if (/^(?:use|using|have|own)$/.test(verb)) {
   // A bare generic mention such as "I use my recorder every day" is not a switch.
-  if (/^(?:device|recorder|pendant|necklace|wearable)\b/iu.test(object)) {
-   return /\b(?:new|different|another|other)\b/iu.test(action[2]);
-  }
-  return /^(?:[\p{Lu}\d][\p{L}\p{N}.+-]*\s+[\p{Lu}\d]|\p{Lu}\p{Ll}+\p{Lu})/u.test(object) ||
-   /\b(?:now|currently)\s+(?:use|using|have|own)\s+(?:an?|the)\s+/iu.test(sentence);
+  if (generic) return /\b(?:new|different|another|other)\b/iu.test(tail);
+  return named || /\b(?:now|currently)\s+(?:use|using|have|own)\s+(?:an?|the)\s+/iu.test(sentence);
+ }
+ if (/^(?:got|received|bought)$/.test(verb)) return generic || named;
+ if (/^(?:switched|changed|upgraded)$/.test(verb) && !/^(?:from|to|back to)\s+/iu.test(tail)) {
+  return generic || named || /^it\b/iu.test(object);
  }
  return true;
 }
@@ -148,7 +154,7 @@ function ownedDevice(question,history=[],products=[]) {
    if(DEVICE_CHANGE.test(sentence)){known='';event=true;continue;}
    if(changesRecorder(sentence)){known='';event=true;}
    for(const alias of aliases) {
-    const p=escaped(alias),article='(?:an?\\s+|the\\s+)?';
+    const p=escaped(alias),article='(?:(?:an?|the|my)\\s+)?';
     const reference = new RegExp('(?<![\\p{L}\\p{N}])'+p+'(?![\\p{L}\\p{N}])','iu').exec(sentence);
     if(!reference)continue;
     const afterModel = sentence.slice(reference.index + reference[0].length);

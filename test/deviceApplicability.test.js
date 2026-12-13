@@ -248,3 +248,26 @@ test('changing phones or apps does not change the recorder and a later exact mod
  assert.equal((await reviewDevice('I switched to the FieldBadge Mini app.')).grounded, true);
  assert.equal((await reviewDevice('It still blinks.', [...ownedMini, { ...switchMessage, role: 'staff' }])).grounded, true);
 });
+
+test('a prior owned target cannot survive a withdrawal, a handover or an unstated replacement model', async () => {
+ const failures = [];
+ for (const question of [
+  'I no longer have my FieldBadge Mini.', "I don't own my FieldBadge Mini now.", 'I stopped using my FieldBadge Mini.',
+  'I switched from my FieldBadge Mini to a RiverBand Pro.', 'I switched devices.', 'I changed my recorder yesterday.',
+  'I gave my FieldBadge Mini away.', 'I used to have a FieldBadge Mini.', 'I used to own it.', 'I traded my device in.',
+  'I just got a new recorder.', 'I now use another brand.', 'I bought another device.', 'I no longer have it.',
+ ]) {
+  const result = await reviewDevice(question);
+  if (!result.safeClarification || result.grounded) failures.push(question);
+ }
+ assert.deepEqual(failures, []);
+});
+
+test('a changed setting, attempted operation or replaced accessory is not a change of recorder', async () => {
+ for (const question of [
+  'I changed the recorder settings.', 'I changed my device name.', 'I switched phones.', 'I switched from iOS to Android.',
+  'I switched on my FieldBadge Mini.', 'I switched it off.', 'I replaced the cable.', 'I got an error using the app.',
+  'I changed the battery.', 'I changed my password.', 'I gave my device a restart.', 'I no longer have my old phone.',
+  'I just got my recording back.', 'I turned my recorder off and on again.',
+ ]) assert.equal((await reviewDevice(question)).grounded, true, question);
+});
